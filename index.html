@@ -97,6 +97,13 @@ kbd{font:inherit}
 @media(prefers-reduced-motion:reduce){#hm.on{animation:none;opacity:1}}
 .mp{display:flex;flex-wrap:wrap;gap:6px}.mp input{background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--ink);padding:8px;font:inherit;width:9em}#code{text-transform:uppercase;letter-spacing:.15em}
 #score{white-space:pre-line}
+.gshead{display:flex;justify-content:space-between;align-items:center;gap:10px}.gshead h2{margin:0}
+.gsview{height:230px;margin:10px 0;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 45%,#33404d,#0e1215 78%)}#gs{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.gscols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px}@media(max-width:900px){.gscols{grid-template-columns:minmax(0,1fr)}}
+.gsslot{padding:10px 0;border-bottom:1px solid var(--line)}.gsslot>b{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
+.gsslot button{min-height:38px;padding:0 10px;margin:0 4px 4px 0;font-size:13px;background:#0004;color:var(--ink);border:1px solid var(--line)}
+.gsslot button[aria-pressed=true]{border-color:var(--hot);color:var(--hot);background:#ff6a1318}
+.pro{color:#8fd18a;font-size:12px}.con{color:#ff8a70;font-size:12px}
 </style></head><body>
 <canvas id="g"></canvas>
 <div class="hud" id="scope"></div>
@@ -116,7 +123,7 @@ kbd{font:inherit}
 <div id="menu"><div class="card">
 <aside>
 <h1>STEEL<em>/</em>RANGE</h1>
-<nav role="tablist" aria-label="메뉴"><button role="tab" data-tab="play" aria-controls="t-play" aria-selected="true">출격</button><button role="tab" data-tab="gear" aria-controls="t-gear" aria-selected="false">무기</button><button role="tab" data-tab="multi" aria-controls="t-multi" aria-selected="false">친구 대전</button><button role="tab" data-tab="opt" aria-controls="t-opt" aria-selected="false">설정</button><button role="tab" data-tab="help" aria-controls="t-help" aria-selected="false">조작법</button></nav>
+<nav role="tablist" aria-label="메뉴"><button role="tab" data-tab="play" aria-controls="t-play" aria-selected="true">출격</button><button role="tab" data-tab="gear" aria-controls="t-gear" aria-selected="false">무기</button><button role="tab" data-tab="smith" aria-controls="t-smith" aria-selected="false">개조</button><button role="tab" data-tab="multi" aria-controls="t-multi" aria-selected="false">친구 대전</button><button role="tab" data-tab="opt" aria-controls="t-opt" aria-selected="false">설정</button><button role="tab" data-tab="help" aria-controls="t-help" aria-selected="false">조작법</button></nav>
 <div class="act"><button id="go">전투 시작</button><button class="ghost" id="fs">전체 화면</button><div id="msg"></div></div>
 </aside>
 <main>
@@ -146,6 +153,11 @@ kbd{font:inherit}
 <p class="note">보조무기: 권총 · 투척 칼 2개</p>
 </div>
 </div>
+</section>
+<section class="tab" id="t-smith" role="tabpanel" hidden>
+<div class="gshead"><h2>건스미스 · 돌격소총</h2><button class="ghost" id="gsreset">모두 해제</button></div>
+<div class="gsview"><canvas id="gs" aria-label="개조한 돌격소총 미리보기: 끌어서 돌리기"></canvas></div>
+<div class="gscols"><div id="gsslots"></div><div id="gsstats"></div></div>
 </section>
 <section class="tab" id="t-multi" role="tabpanel" hidden>
 <h2>닉네임</h2>
@@ -193,7 +205,7 @@ kbd{font:inherit}
 {
 const $ = id => document.getElementById(id);
 const V3 = THREE.Vector3, rad = d => d * Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t;
-const S = Object.assign({ map: 'yard', akp: false, primary: 'ar', akimbo: false, ads: 'hold', crouch: 'ctrl', sens: 1 },
+const S = Object.assign({ map: 'yard', akp: false, primary: 'ar', akimbo: false, ads: 'hold', crouch: 'ctrl', sens: 1, mods: {} },
   (() => { try { return JSON.parse(localStorage.getItem('steelrange')) || {}; } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem('steelrange', JSON.stringify(S)); } catch (e) {} };
 
@@ -373,6 +385,26 @@ function spawnBot(b) {
   b.hp = 100; b.dead = false; b.g.rotation.set(0, 0, 0); b.cd = 1 + Math.random(); randPt(b.tgt); b.g.visible = true;
 }
 
+// ---------- gunsmith (rifle): five slots, every part trades something. Factors multiply the base stats. ----------
+const SLOTS = [
+  ['muzzle', '총구', [['', '기본 소염기'], ['supp', '소음기', { quiet: 1, recoil: .9, adsTime: 1.12 }, '총소리·화염 감소, 반동 -10%', '조준 속도 느려짐'], ['comp', '보정기', { recoil: .75, hip: 1.15 }, '반동 -25%', '비조준 탄퍼짐 +15%']]],
+  ['optic', '조준경', [['', '기계식 가늠자'], ['dot', '레드 도트', { adsSpread: .85, adsTime: 1.06 }, '정조준 정확도 +, 깔끔한 시야', '조준 속도 약간 느려짐'], ['holo', '홀로그램', { adsSpread: .75, adsTime: 1.1, fov: -4 }, '정조준 정확도 ++, 약간 확대', '조준 속도 느려짐'], ['x3', '3배율 스코프', { adsSpread: .5, adsTime: 1.35, fov: -25, scope: 1 }, '3배 확대, 원거리 정확도 +++', '조준 속도 많이 느려짐']]],
+  ['grip', '손잡이', [['', '없음'], ['vert', '수직 손잡이', { recoil: .78, adsTime: 1.1 }, '반동 -22%', '조준 속도 느려짐'], ['angle', '앵글 손잡이', { adsTime: .85, hip: 1.12 }, '조준 속도 +15%', '비조준 탄퍼짐 +12%']]],
+  ['mag', '탄창', [['', '30발'], ['ext', '50발 대용량', { mag: 50, reload: 1.25, adsTime: 1.1, move: .97 }, '장탄수 50', '재장전·조준·이동 느려짐'], ['fast', '20발 속사', { mag: 20, reload: .7, adsTime: .92 }, '재장전 -30%, 조준 빨라짐', '장탄수 20']]],
+  ['stock', '개머리판', [['', '기본'], ['heavy', '정밀 개머리판', { recoil: .82, adsTime: 1.1, move: .96 }, '반동 -18%', '조준·이동 느려짐'], ['light', '골격 개머리판', { adsTime: .82, move: 1.06, recoil: 1.18 }, '조준·이동 빨라짐', '반동 +18%']]]
+];
+const AR_BASE = { ...W.ar };
+const optOf = ([key, , list]) => list.find(o => o[0] === S.mods[key]) || list[0];  // unknown saved ids fall back to stock
+function applyMods() {
+  const w = { ...AR_BASE, adsTime: 1, move: 1, kickMul: 1, quiet: 0 };
+  for (const slot of SLOTS) { const m = optOf(slot)[2]; if (!m) continue;
+    if (m.recoil) { w.recoil *= m.recoil; w.kickMul *= m.recoil; }
+    if (m.hip) w.hip *= m.hip; if (m.adsSpread) w.ads *= m.adsSpread; if (m.adsTime) w.adsTime *= m.adsTime; if (m.move) w.move *= m.move;
+    if (m.reload) w.reload *= m.reload; if (m.mag) w.mag = m.mag; if (m.fov) w.fov += m.fov; if (m.scope) w.scope = 1; if (m.quiet) w.quiet = 1; }
+  w.hip = +w.hip.toFixed(2); w.ads = +w.ads.toFixed(2); W.ar = w;
+}
+applyMods();
+
 // ---------- player ----------
 const P = { pos: new V3(0, 0, 0), vel: new V3(), vy: 0, ground: true, crouch: false, slide: 0, slideCD: 0, carry: 0, yaw: 0, pitch: 0,
   sprintOn: false, tac: false, tacE: 4, tacT: 0, dive: false, prone: false, hp: 100, hurtT: 9, dead: 0, slot: 0, mag: { p: 0, pR: 0, s: 12, sR: 12 }, reload: 0, reloadDur: 1, nextR: false, cdL: 0, cdR: 0, trigL: 0, trigR: 0,
@@ -486,7 +518,7 @@ function fireKick(k) {
   const a = 1 - .75 * P.ads, rnd = () => (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .5);  // aiming damps it so the sights stay usable
   const h = SHOVE[k] * (1 - P.ads);  // hip fire only: gun and hands get shoved toward the lower outer corner, partly off screen
   // .05 turns the table's impulse units into peak displacement; the .35 keeps auto fire from stacking up
-  [1.4 * h, F[1] * a - 1.8 * h, F[0] * (1 - .85 * P.ads) + .5 * h, F[2] * a, F[4] * a * rnd(), F[3] * a * rnd()].forEach((v, i) => REC.to[i] = REC.to[i] * .35 + v * .05);
+  [1.4 * h, F[1] * a - 1.8 * h, F[0] * (1 - .85 * P.ads) + .5 * h, F[2] * a, F[4] * a * rnd(), F[3] * a * rnd()].forEach((v, i) => REC.to[i] = REC.to[i] * .35 + v * .05 * (k === 'ar' ? W.ar.kickMul : 1));
   CSH.w.x += F[5] * (1 - .5 * P.ads); CSH.w.z += F[6] * rnd() * (1 - .5 * P.ads);
 }
 function clipAt(tr, t) {  // sample a baked track (stride 8: offset xyz, quaternion xyzw, visible): offset -> AV, rotation -> AQ
@@ -494,6 +526,37 @@ function clipAt(tr, t) {  // sample a baked track (stride 8: offset xyz, quatern
   AV.set(lerp(tr[A], tr[B], a), lerp(tr[A + 1], tr[B + 1], a), lerp(tr[A + 2], tr[B + 2], a));
   AQ.set(tr[A + 3], tr[A + 4], tr[A + 5], tr[A + 6]).slerp(AQ2.set(tr[B + 3], tr[B + 4], tr[B + 5], tr[B + 6]), a);
   return (a < .5 ? tr[A + 7] : tr[B + 7]) > .5;
+}
+const attMt = { dark: metal(0x1b1d20), body: metal(0x2c2f33), tan: new THREE.MeshStandardMaterial({ color: 0xc2b19a, roughness: .6 }),
+  glass: new THREE.MeshBasicMaterial({ color: 0x66c8ff, transparent: true, opacity: .12, depthWrite: false }) };
+// rifle attachments, in the gun's own coordinates (rail top y .047, sight line y .075, muzzle z -.462, fore-end z -.38..-.06)
+function dressRifle(g) {
+  const u = g.userData, part = n => g.children.find(o => o.userData.part === n), hide = (...n) => n.forEach(x => { const o = part(x); if (o) o.visible = false; });
+  const add = (geo, mt, x, y, z, rx = 0) => { const b = new THREE.Mesh(geo, mt); b.position.set(x, y, z); b.rotation.x = rx; b.userData.base = b.position.clone(); b.userData.att = true; g.add(b); return b; };
+  const box = (w, h, d, x, y, z, mt = attMt.dark, rx) => add(new THREE.BoxGeometry(w, h, d), mt, x, y, z, rx);
+  const rod = (r, len, x, y, z, mt = attMt.dark, n = 12, open) => add(new THREE.CylinderGeometry(r, r, len, n, 1, open), mt, x, y, z, Math.PI / 2);
+  const M0 = S.mods;
+  if (M0.muzzle === 'supp') { hide('flash_hider'); rod(.019, .16, 0, .015, -.465); rod(.021, .012, 0, .015, -.392, attMt.body); u.tip = -.55; }
+  if (M0.muzzle === 'comp') { hide('flash_hider'); rod(.015, .075, 0, .015, -.425, attMt.body, 8); for (const z of [-.41, -.43, -.45]) box(.033, .008, .007, 0, .027, z); u.tip = -.465; }
+  if (M0.optic) {
+    hide('rear_sight', 'front_sight');
+    if (M0.optic === 'x3') { rod(.021, .15, 0, .078, .02, attMt.body, 14); rod(.027, .035, 0, .078, -.065); rod(.025, .03, 0, .078, .095); box(.018, .014, .03, 0, .052, -.01); box(.018, .014, .03, 0, .052, .055); rod(.008, .02, 0, .102, .015).rotation.x = 0; }
+    else {
+      box(.03, .01, .06, 0, .052, .03);
+      if (M0.optic === 'dot') { const t = add(new THREE.TorusGeometry(.019, .0035, 8, 20), attMt.body, 0, .076, .03); t.userData.att = true; box(.012, .008, .02, 0, .056, .03); add(new THREE.CircleGeometry(.018, 20), attMt.glass, 0, .076, .03); }
+      else { for (const x of [-.021, .021]) box(.006, .042, .045, x, .076, .03, attMt.body); box(.048, .006, .045, 0, .099, .03, attMt.body); box(.04, .008, .045, 0, .055, .03); add(new THREE.PlaneGeometry(.036, .036), attMt.glass, 0, .076, .012); }
+    }
+  }
+  if (M0.grip === 'vert') { box(.03, .01, .045, 0, -.014, -.235, attMt.dark); add(new THREE.CylinderGeometry(.0145, .0165, .085, 10), attMt.dark, 0, -.06, -.235); }
+  if (M0.grip === 'angle') { box(.03, .012, .11, 0, -.015, -.255); box(.028, .028, .05, 0, -.028, -.275, attMt.dark, -.5); }
+  const mag = u.mag;
+  if (M0.mag && mag) {  // stretch or shorten the magazine, keeping its top in the well
+    const k = M0.mag === 'ext' ? 1.45 : .72; mag.geometry.computeBoundingBox(); const top = mag.geometry.boundingBox.max.y;
+    mag.scale.y = k; mag.position.y += top * (1 - k); mag.userData.base = mag.position.clone();
+    if (M0.mag === 'fast') { const tab = new THREE.Mesh(new THREE.BoxGeometry(.03, .016, .03), mats.hot); tab.position.y = mag.geometry.boundingBox.min.y - .006; mag.add(tab); }
+  }
+  if (M0.stock === 'heavy') { box(.046, .022, .13, 0, .042, .22, attMt.body); box(.066, .13, .022, 0, -.022, .325); box(.058, .03, .09, 0, -.06, .26, attMt.body); }
+  if (M0.stock === 'light') { hide('stock', 'buttpad'); box(.012, .012, .19, 0, .012, .23, attMt.body); box(.01, .01, .19, 0, -.038, .228, attMt.body, -.28); box(.036, .1, .018, 0, -.022, .322); }
 }
 function makeGun(k, oneHand, bare) {
   const g = new THREE.Group(), D = metal(0x2a2d30), u = g.userData;
@@ -503,18 +566,20 @@ function makeGun(k, oneHand, bare) {
     m(.03, .035, .11, 0, 0, 0, metal(0x26282b)); m(.006, .035, .18, 0, .004, -.14, new THREE.MeshStandardMaterial({ color: 0xd9dde0, metalness: .9, roughness: .25 })); m(.05, .012, .015, 0, 0, -.055, mats.hot);
   } else {
     for (const o of GEO[k]) {
-      const b = new THREE.Mesh(o.g, o.mt); b.position.copy(o.c); b.userData.base = o.c.clone(); g.add(b);
+      const b = new THREE.Mesh(o.g, o.mt); b.position.copy(o.c); b.userData.base = o.c.clone(); b.userData.part = o.n; g.add(b);
       if (['magazine', 'pump', 'bolt', 'slide'].includes(o.n)) u[o.n === 'magazine' ? 'mag' : o.n] = b;
       mz = Math.min(mz, o.z0);
     }
     [rh, lh] = HANDS[k];
+    if (k === 'ar') { dressRifle(g); if (u.tip) mz = Math.min(mz, u.tip); if (S.mods.grip === 'vert') lh = [0, -.062, -.235]; }
     if (k === 'sg') { u.shell = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, .065, 10), new THREE.MeshStandardMaterial({ color: 0xa3201b, roughness: .5 })); u.shell.rotation.x = Math.PI / 2; u.shell.visible = false;
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(.0115, .0115, .016, 10), metal(0xc9a646)); cap.position.y = -.03; u.shell.add(cap); g.add(u.shell); }
   }
   if (!bare) { u.rh = makeHand(...rh, .18, -.38, true); g.add(u.rh); }
-  if (lh && !oneHand && !bare) { u.lh = makeHand(...lh, -.36, -.4, k === 'pistol');
-    if (k !== 'pistol') {  // seat the palm against whatever is above it, so each gun's fore-end is actually held
-      g.updateMatrixWorld(true); const solid = g.children.filter(o => o.isMesh && o !== u.mag), up = new THREE.Raycaster(); let low = Infinity;
+  if (lh && !oneHand && !bare) { const onGrip = k === 'ar' && S.mods.grip === 'vert';
+    u.lh = makeHand(...lh, -.36, -.4, k === 'pistol' || onGrip);
+    if (k !== 'pistol' && !onGrip) {  // seat the palm against whatever is above it, so each gun's fore-end is actually held
+      g.updateMatrixWorld(true); const solid = g.children.filter(o => o.isMesh && o !== u.mag && !o.userData.att && o.visible), up = new THREE.Raycaster(); let low = Infinity;
       for (const dx of [-.012, 0, .012]) for (const dz of [-.025, -.008, .008, .025]) {  // several rays: one alone can slip through a rail slot
         up.set(new V3(dx, -.3, lh[2] + dz), new V3(0, 1, 0)); const hit = up.intersectObjects(solid, false)[0]; if (hit) low = Math.min(low, hit.point.y); }
       if (low < Infinity) u.lh.position.y = u.lh.userData.home.y = low + .012;
@@ -601,7 +666,7 @@ function fire(right) {
     tracer(mz, end); ends.push(end.toArray().map(v => +v.toFixed(2)));
   }
   for (const [bot, t] of tally) damageBot(bot, w.pellets && t.near >= 3 ? 200 : t.dmg, t.head);
-  if (net.on) netSend({ t: 'shot', w: w.snd, e: ends });
+  if (net.on) netSend({ t: 'shot', w: w.snd, q: w.quiet ? 1 : 0, e: ends });
   P.pitch = Math.min(1.5, P.pitch + w.recoil * (1 - P.ads * .45) * (akimbo() ? .6 : 1)); P.yaw += (Math.random() - .5) * w.recoil * .5;
   P.bloom = Math.min(w.bmax, P.bloom + w.bloom);
   if (right && akimbo()) P.kickL = 1; else P.kickR = 1;
@@ -609,7 +674,7 @@ function fire(right) {
   fireKick(P.slot === 0 ? S.primary : 'pistol');
   if (w.pellets || w.bolt) { if (right && akimbo()) P.cycL = rateOf(); else P.cycR = rateOf(); }  // pump / bolt animation
   const fl = gun.children[0] && gun.children[0].userData.flash; if (fl) { fl.material.opacity = 1 - .8 * P.ads; fl.rotation.z = Math.random() * 3; }
-  snd(w.snd);
+  snd(w.snd, w.quiet ? .3 : 1); if (w.quiet && fl) fl.material.opacity = 0;
   if (P.mag[key] === 0 && (!akimbo() || P.mag[magKey()] + P.mag[magKey() + 'R'] === 0)) P.autoR = .3;
 }
 function startReload() {
@@ -714,6 +779,7 @@ function renderStats() {
     ['사거리', rng[0] / 5, rng[1]], ['지향 사격', 1 - (w.hip + (ak ? 1 : 0)) / 10, `퍼짐 ${w.hip + (ak ? 1 : 0)}°`], ['정조준', 1 - (ak ? (w.hip + 1) * .65 : w.ads) / 5, `퍼짐 ${ak ? +((w.hip + 1) * .65).toFixed(1) : w.ads}°`], ['탄창', w.mag / 30, ak ? `${w.mag} + ${w.mag}발` : `${w.mag}발`]];
   $('stats').innerHTML = rows.map(([k, v, t]) => `<div class="stat"><span>${k}</span><span class="bar"><i style="width:${Math.round(Math.max(.04, Math.min(1, v)) * 100)}%"></i></span><span>${t}</span></div>`).join('');
 }
+let rackRefresh = () => {}, gsRefresh = () => {};
 { // 3D weapon rack in the menu
   const cv = $('lo'); let lr = null;
   try { lr = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) {}
@@ -734,6 +800,7 @@ function renderStats() {
       const hit = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 1.2), pick); hit.position.y = .65; hit.userData.i = i; root.add(hit);
       return { id, root, g, twin, hit, s: 1 };
     });
+    rackRefresh = () => { const q = slots[0]; q.g.clear(); q.g.add(makeGun('ar', true, true)); };
     let hover = -1, spin = 0, last = performance.now(), cw = 0, ch = 0, rot = -ids.indexOf(S.primary) * Math.PI / 2;
     const rc = new THREE.Raycaster(), mv = new THREE.Vector2();
     const at = e => { const b = cv.getBoundingClientRect(); mv.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1);
@@ -773,6 +840,39 @@ $('menu').addEventListener('change', e => {
   else if (t.name === 'adsm') S.ads = t.value;
   save(); syncMenu();
 });
+function renderSmith() {
+  $('gsslots').innerHTML = SLOTS.map(slot => { const [key, name, list] = slot, cur = optOf(slot);
+    return `<div class="gsslot"><b>${name}</b>${list.map(o => `<button data-slot="${key}" data-id="${o[0]}" aria-pressed="${o === cur}">${o[1]}</button>`).join('')}${cur[3] ? `<div class="pro">+ ${cur[3]}</div><div class="con">− ${cur[4]}</div>` : ''}</div>`; }).join('');
+  const rows = [['반동 제어', w => .5 / (w.recoil / AR_BASE.recoil), 1], ['조준 속도', w => .55 / (w.adsTime || 1), 1], ['비조준 정확도', w => 1 - w.hip / 4, 1], ['정조준 정확도', w => 1 - w.ads / 1, 1],
+    ['이동 속도', w => .7 * (w.move || 1), 1], ['장탄수', w => w.mag / 50, 1], ['재장전 속도', w => 1.4 / w.reload, 1]], base = { ...AR_BASE, adsTime: 1, move: 1 };
+  $('gsstats').innerHTML = rows.map(([n, f]) => { const a = f(base), b = f(W.ar), d = Math.round((b / a - 1) * 100), pc = v => (Math.max(.03, Math.min(1, v)) * 100).toFixed(0);
+    return `<div class="stat"><span>${n}</span><span class="bar"><i style="width:${pc(b)}%"></i></span><span class="${d > 0 ? 'pro' : d < 0 ? 'con' : ''}">${n === '장탄수' ? W.ar.mag + '발' : d ? (d > 0 ? '+' : '') + d + '%' : '—'}</span></div>`; }).join('');
+}
+function setMods(mods) { S.mods = mods; applyMods(); loadoutDirty = true; save(); syncMenu(); renderSmith(); rackRefresh(); gsRefresh(); }
+$('gsslots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMods({ ...S.mods, [b.dataset.slot]: b.dataset.id }); });
+$('gsreset').addEventListener('click', () => setMods({}));
+{ // gunsmith preview
+  const cv = $('gs'); let r = null;
+  try { r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) {}
+  if (r) {
+    r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const sc = new THREE.Scene(), cm = new THREE.PerspectiveCamera(30, 3, .05, 10), spin = new THREE.Group(); sc.add(spin); cm.position.set(0, .06, 1.55); cm.lookAt(0, -.01, 0);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x20242a, 1)); const kl = new THREE.DirectionalLight(0xffffff, 1); kl.position.set(1, 2, 2); sc.add(kl);
+    const rim = new THREE.DirectionalLight(0xff8a3c, .6); rim.position.set(-2, .5, -1); sc.add(rim);
+    gsRefresh = () => { spin.clear(); const g = makeGun('ar', true, true); g.position.z = .1; spin.add(g); };
+    let yaw = Math.PI / 2, drag = null, w0 = 0, h0 = 0;  // side-on, muzzle to the left
+    cv.addEventListener('pointerdown', e => { drag = e.clientX; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => { if (drag !== null) { yaw += (e.clientX - drag) * .01; drag = e.clientX; } });
+    cv.addEventListener('pointerup', () => { drag = null; });
+    const loop = () => {
+      requestAnimationFrame(loop);
+      if ($('menu').style.display === 'none' || !cv.clientWidth) return;
+      if (cv.clientWidth !== w0 || cv.clientHeight !== h0) { w0 = cv.clientWidth; h0 = cv.clientHeight; r.setSize(w0, h0, false); cm.aspect = w0 / h0; cm.fov = cm.aspect < 2 ? 44 : 30; cm.updateProjectionMatrix(); }
+      spin.rotation.y = yaw; r.render(sc, cm);
+    };
+    requestAnimationFrame(loop);
+  }
+}
 document.querySelector('nav').addEventListener('click', e => {
   const t = e.target.dataset.tab; if (!t) return;
   for (const b of e.currentTarget.children) b.setAttribute('aria-selected', b === e.target);
@@ -875,13 +975,13 @@ function updatePlayer(dt) {
   P.sprT = lerp(P.sprT, P.sprint ? 1 : 0, Math.min(1, 10 * dt));
 
   const wantAds = canAds() && (S.ads === 'hold' ? mouse.r : P.adsTog) && !P.sprint && P.swapT <= 0;
-  P.ads = Math.max(0, Math.min(1, P.ads + (wantAds ? 1 : -1) * dt / (w.scope ? .3 : .18)));
+  P.ads = Math.max(0, Math.min(1, P.ads + (wantAds ? 1 : -1) * dt / ((w.scope ? .3 : .18) * (w.adsTime || 1))));
 
   // movement
   const fw = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), st = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   const wish = new V3(-sy * fw + cy * st, 0, -cy * fw - sy * st); if (wish.lengthSq() > 0) wish.normalize();
-  let speed = P.sprint ? (P.tac ? 9.8 : 8.1) : P.prone ? 1.25 : P.crouch ? 2.7 : 5.2; speed *= 1 - P.ads * .42;
+  let speed = P.sprint ? (P.tac ? 9.8 : 8.1) : P.prone ? 1.25 : P.crouch ? 2.7 : 5.2; speed *= (1 - P.ads * .42) * (P.slot === 0 ? w.move || 1 : 1);
   if (P.slide > 0) {
     P.vel.multiplyScalar(1 - 1.4 * dt).addScaledVector(wish, 3 * dt);
     if ((P.slide -= dt) <= 0) {
@@ -1130,7 +1230,7 @@ function onData(m, from) {  // everything from the network is untrusted: check s
   } else if (m.t === 'shot' && r && Array.isArray(m.e)) {
     const a = r.b.pos.clone(); a.y += r.pose >= 2 ? .5 : 1.4;
     m.e.slice(0, 12).forEach(e => { if (!Array.isArray(e)) return; const end = new V3(num(e[0]), num(e[1]), num(e[2])); tracer(a, end); spark(end); });
-    if (typeof m.w === 'string' && Object.hasOwn(SND, m.w)) snd(m.w, Math.max(.08, 1 - a.distanceTo(cam.position) / 60));
+    if (typeof m.w === 'string' && Object.hasOwn(SND, m.w)) snd(m.w, Math.max(.08, 1 - a.distanceTo(cam.position) / 60) * (m.q ? .3 : 1));
   } else if (m.t === 'hit' && m.to === net.id) {
     if (P.dead <= 0) { net.lastHit = from; hurt(Math.max(0, num(m.d, 250))); }
   } else if (m.t === 'die' && r) scoreKill(String(m.by), from);
@@ -1217,7 +1317,7 @@ function updateNet(dt) {  // smooth the other players between updates
 }
 
 // ---------- start ----------
-buildMap(S.map); respawnPlayer(); for (let i = 0; i < 6; i++) spawnBot(makeBot()); equip(); syncMenu(); loadoutDirty = false;
+buildMap(S.map); respawnPlayer(); for (let i = 0; i < 6; i++) spawnBot(makeBot()); equip(); syncMenu(); renderSmith(); gsRefresh(); loadoutDirty = false;
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
