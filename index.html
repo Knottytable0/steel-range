@@ -119,6 +119,34 @@ kbd{font:inherit}
 .gsslot button{min-height:38px;padding:0 10px;margin:0 4px 4px 0;font-size:13px;background:#0004;color:var(--ink);border:1px solid var(--line)}
 .gsslot button[aria-pressed=true]{border-color:var(--hot);color:var(--hot);background:#ff6a1318}
 .pro{color:#8fd18a;font-size:12px}.con{color:#ff8a70;font-size:12px}
+/* menu in the HUD's language (Figma frame "2"): dusk backdrop, glass pills, wide numerals, soft glow */
+#menu{--hot:#ff9c9c;--line:rgba(217,217,217,.3);padding:0;background:linear-gradient(180deg,rgba(58,70,84,.82),rgba(28,35,43,.86) 55%,rgba(42,38,32,.88) 56%,rgba(20,18,15,.94))}
+.card{width:min(1440px,100%);height:100vh;background:none;border:0;grid-template-columns:300px minmax(0,1fr);gap:40px;padding:48px 58px}
+aside{background:none;border:0;padding:0 4px;gap:28px}
+h1{font:400 52px/1.05 "Zen Dots",sans-serif;text-shadow:0 0 7px currentColor;letter-spacing:0}
+h1 em{display:none}
+nav{gap:8px}
+#menu nav button{font:400 21px "Black Han Sans","Noto Sans KR",sans-serif;border:1px solid transparent;border-radius:24px;padding:0 20px;color:rgba(178,200,255,.7)}
+#menu nav button:hover{color:#fff;background:rgba(217,217,217,.12)}
+#menu nav button[aria-selected=true]{color:#fff;border-color:#d9d9d9;background:rgba(217,217,217,.26);text-shadow:0 0 7px #fff;backdrop-filter:blur(5px)}
+#menu button{border-radius:24px}
+#menu .act #go{font:400 30px "Black Han Sans","Noto Sans KR",sans-serif;min-height:68px;background:#ff9c9c;color:#1c1214;box-shadow:0 0 14px rgba(255,156,156,.65)}
+#menu button.ghost,#menu .gsslot button,#menu .arrow{background:rgba(217,217,217,.16);border:1px solid var(--line);color:#fff}
+main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24px;backdrop-filter:blur(8px)}
+#menu h2,#lname,.cards b,.gsslot>b{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;letter-spacing:.02em}
+#menu h2{font-size:20px;color:#fff;text-shadow:0 0 6px #fff9}
+#lname{font-size:36px;color:var(--hot);text-shadow:0 0 7px currentColor}
+.pills span{border-radius:22px;padding:0 18px;background:rgba(217,217,217,.12)}
+.pills input:checked+span{border-color:#d9d9d9;color:#fff;background:rgba(217,217,217,.3);box-shadow:0 0 10px #fff6}
+.cards span{border-radius:20px;padding:18px;background:rgba(217,217,217,.1)}.cards b{font-size:24px}
+.pills.cards input:checked+span{border-color:var(--hot);box-shadow:0 0 14px rgba(255,156,156,.55);background:rgba(255,156,156,.16)}
+.pills.cards input:checked+span b{color:var(--hot);text-shadow:0 0 7px currentColor}
+.lov,.gsview{border-radius:20px;overflow:hidden}
+.bar{height:8px}.bar i{background:#e9edf0;box-shadow:0 0 6px #e9edf0}
+#menu .gsslot button[aria-pressed=true]{border-color:#d9d9d9;background:rgba(217,217,217,.34);box-shadow:0 0 10px #fff6}
+.mp input{border-radius:24px;padding:8px 18px}
+@media(max-width:760px){.card{grid-template-columns:minmax(0,1fr);height:100vh;padding:12px;gap:10px}aside{gap:10px;padding:0}h1{font-size:28px}#menu nav button{font-size:17px;padding:0 12px}#menu .act #go{font-size:22px;min-height:48px}}
+@media(max-height:760px) and (min-width:761px){.card{padding:22px 32px}aside{gap:12px}h1{font-size:38px}nav{gap:2px}#menu nav button{min-height:40px;font-size:18px}#menu .act #go{min-height:54px;font-size:24px}}
 </style></head><body>
 <canvas id="g"></canvas>
 <div class="hud" id="scope"></div>
@@ -138,7 +166,7 @@ kbd{font:inherit}
 
 <div id="menu"><div class="card">
 <aside>
-<h1>STEEL<em>/</em>RANGE</h1>
+<h1>STEEL<em>/</em> RANGE</h1>
 <nav role="tablist" aria-label="메뉴"><button role="tab" data-tab="play" aria-controls="t-play" aria-selected="true">출격</button><button role="tab" data-tab="gear" aria-controls="t-gear" aria-selected="false">무기</button><button role="tab" data-tab="smith" aria-controls="t-smith" aria-selected="false">개조</button><button role="tab" data-tab="multi" aria-controls="t-multi" aria-selected="false">친구 대전</button><button role="tab" data-tab="opt" aria-controls="t-opt" aria-selected="false">설정</button><button role="tab" data-tab="help" aria-controls="t-help" aria-selected="false">조작법</button></nav>
 <div class="act"><button id="go">전투 시작</button><button class="ghost" id="fs">전체 화면</button><div id="msg"></div></div>
 </aside>
