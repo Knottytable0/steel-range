@@ -15,6 +15,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1a1f24;color:var(--in
 body.free canvas#g{cursor:none}canvas#g{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hud{position:fixed;pointer-events:none;font-family:"Chakra Petch","Noto Sans KR",sans-serif;text-shadow:0 1px 2px #000a}
 #ch{left:50%;top:50%;--g:10px}
+#ring{left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;box-shadow:0 0 3px #000,inset 0 0 3px #000;display:none;background:radial-gradient(circle,#fff 0 2px,transparent 2.5px)}
 #ch i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
 #ch i:nth-child(1){width:2px;height:10px;left:-1px;top:calc(-1 * var(--g) - 10px)}
 #ch i:nth-child(2){width:2px;height:10px;left:-1px;top:var(--g)}
@@ -101,6 +102,7 @@ kbd{font:inherit}
 <div class="hud" id="scope"></div>
 <div class="hud" id="vig"></div>
 <div class="hud" id="ch"><i></i><i></i><i></i><i></i></div>
+<div class="hud" id="ring"></div>
 <div class="hud" id="dot"></div>
 <div class="hud" id="hm"><b></b><b></b><b></b><b></b></div>
 <div class="hud" id="rl"><i></i></div>
@@ -139,8 +141,8 @@ kbd{font:inherit}
 <label><input type="radio" name="prim" value="sr"><span>저격소총</span></label>
 <label><input type="radio" name="prim" value="dmr"><span>DMR</span></label>
 </div>
-<label class="chk" id="akl"><input type="checkbox" id="ak"><span>샷건 양손 착용<br><span class="note">정조준 불가. 좌클릭=왼손, 우클릭=오른손 사격. 달리면서 쏠 수 있지만 탄이 크게 퍼짐.</span></span></label>
-<label class="chk"><input type="checkbox" id="akp"><span>권총 양손 착용<br><span class="note">2번 무기. 정조준 불가, 좌클릭=왼손, 우클릭=오른손. 달리면서 사격 가능.</span></span></label>
+<label class="chk" id="akl"><input type="checkbox" id="ak"><span>샷건 양손 착용<br><span class="note">좌클릭=양손 번갈아 사격, 우클릭=두 총을 가운데로 모아 조준. 달리면서 쏠 수 있지만 탄이 크게 퍼짐.</span></span></label>
+<label class="chk"><input type="checkbox" id="akp"><span>권총 양손 착용<br><span class="note">2번 무기. 좌클릭=양손 번갈아 사격, 우클릭=모아 조준. 달리면서 사격 가능.</span></span></label>
 <p class="note">보조무기: 권총 · 투척 칼 2개</p>
 </div>
 </div>
@@ -198,7 +200,7 @@ const save = () => { try { localStorage.setItem('steelrange', JSON.stringify(S))
 // ---------- weapons (spread = half-angle in degrees) ----------
 const W = {
   ar:  { name: '돌격소총', auto: 1, rate: .086, dmg: 28, head: 1.5, mag: 30, reload: 2.0, hip: 2, ads: .55, fov: 55, recoil: .011, bloom: .35, bmax: 2.5, snd: 'ar', sight: .075 },
-  sg:  { name: '샷건', rate: .85, dmg: 13, head: 1.3, mag: 6, reload: 2.4, hip: 5, ads: 4.2, fov: 62, recoil: .05, bloom: 0, bmax: 0, pellets: 9, falloff: 1, snd: 'sg', sight: .0445 },
+  sg:  { name: '샷건', rate: .85, dmg: 13, head: 1.3, mag: 6, reload: 2.4, hip: 3.5, ads: 2.8, fov: 62, recoil: .05, bloom: 0, bmax: 0, pellets: 9, falloff: 1, snd: 'sg', sight: .0445 },
   sr:  { name: '저격소총', rate: 1.25, dmg: 120, head: 2, mag: 5, reload: 3.0, hip: 6, ads: 0, fov: 16, recoil: .06, bloom: 0, bmax: 0, scope: 1, bolt: 1, snd: 'sr', sight: .1 },
   dmr: { name: 'DMR', rate: .22, dmg: 48, head: 1.8, mag: 15, reload: 2.3, hip: 2.5, ads: .25, fov: 28, recoil: .03, bloom: .6, bmax: 2, scope: 1, snd: 'dmr', sight: .09 },
   pistol: { name: '권총', rate: .14, dmg: 26, head: 1.6, mag: 12, reload: 1.4, hip: 1.6, ads: .9, fov: 62, recoil: .02, bloom: .5, bmax: 2, snd: 'pistol', sight: .045 },
@@ -373,7 +375,7 @@ function spawnBot(b) {
 
 // ---------- player ----------
 const P = { pos: new V3(0, 0, 0), vel: new V3(), vy: 0, ground: true, crouch: false, slide: 0, slideCD: 0, carry: 0, yaw: 0, pitch: 0,
-  sprintOn: false, tac: false, tacE: 4, tacT: 0, dive: false, prone: false, hp: 100, hurtT: 9, dead: 0, slot: 0, mag: { p: 0, pR: 0, s: 12, sR: 12 }, reload: 0, reloadDur: 1, cdL: 0, cdR: 0, trigL: 0, trigR: 0,
+  sprintOn: false, tac: false, tacE: 4, tacT: 0, dive: false, prone: false, hp: 100, hurtT: 9, dead: 0, slot: 0, mag: { p: 0, pR: 0, s: 12, sR: 12 }, reload: 0, reloadDur: 1, nextR: false, cdL: 0, cdR: 0, trigL: 0, trigR: 0,
   adsTog: false, ads: 0, bloom: 0, knives: 2, kReg: 0, eye: 1.65, sprint: false, sprT: 0, fireDelay: 0, swapT: 0, vaulted: false, slideTac: false, climb: null, lift: 0, shotT: 0, carryW: 1, kickL: 0, kickR: 0, cycL: 0, cycR: 0, land: 0, vmT: 0, slT: 0, crT: 0, throwT: 0, bob: 0, roll: 0, autoR: 0 };
 let kills = 0, deaths = 0, running = false, started = false;
 const net = { on: false, host: false, peer: null, conn: null, conns: new Map(), players: new Map(), id: '', code: '', lastHit: '', next: 1 };
@@ -383,7 +385,7 @@ const magKey = () => P.slot === 0 ? 'p' : 's';
 const curW = () => P.slot === 0 ? W[S.primary] : P.slot === 1 ? W.pistol : W.knife;
 const AKIMBO_RATE = .4;  // each hand; single shotgun pumps every .85 s
 const rateOf = () => akimbo() && P.slot === 0 ? AKIMBO_RATE : curW().rate;
-const canAds = () => P.slot !== 2 && !akimbo();
+const canAds = () => P.slot !== 2;
 function refill() { const w = W[S.primary]; P.mag.p = w.mag; P.mag.pR = w.mag; P.mag.s = P.mag.sR = W.pistol.mag; P.knives = 2; }
 function respawnPlayer() {
   let s = spawns[Math.random() * spawns.length | 0];
@@ -560,7 +562,7 @@ function feed(s) { const d = document.createElement('div'); d.textContent = s; $
 const ray = new THREE.Raycaster();
 function spreadDeg() {
   const w = curW(); if (P.slot === 2) return 0;
-  let base = akimbo() ? w.hip + 1 : lerp(w.hip, w.ads, P.ads);
+  let base = akimbo() ? lerp(w.hip + 1, (w.hip + 1) * .65, P.ads) : lerp(w.hip, w.ads, P.ads);
   const h = Math.hypot(P.vel.x, P.vel.z);
   let m = 1 + Math.min(h / 4.6, 1.6) * .55 * (1 - P.ads * .7);
   if (!P.ground && !P.dive) m += .5 * (1 - P.ads * .8);  // jump shots stay usable
@@ -573,7 +575,8 @@ function spreadDeg() {
 }
 function damageBot(b, d, head) {
   if (b.dead) return;
-  if (b.remote) { b.flash = .1; snd('hit'); hitmark(false); netSend({ t: 'hit', to: b.id, d, head: !!head }); return; }  // the victim keeps its own health b.hp -= d; b.flash = .1; snd('hit');
+  if (b.remote) { b.flash = .1; snd('hit'); hitmark(false); netSend({ t: 'hit', to: b.id, d, head: !!head }); return; }  // the victim keeps its own health
+  b.hp -= d; b.flash = .1; snd('hit');
   if (b.hp <= 0) { b.dead = true; b.respawn = 4; kills++; feed('봇 처치' + (head ? ' · 헤드샷' : '')); hitmark(true); } else hitmark(false);
 }
 function targets() { return solids.concat(botMeshes.filter(m => !m.userData.bot.dead)); }
@@ -584,18 +587,20 @@ function fire(right) {
   const sp = rad(spreadDeg()), o = cam.position.clone(), q = cam.quaternion;
   const f = new V3(0, 0, -1).applyQuaternion(q), rt = new V3(1, 0, 0).applyQuaternion(q), up = new V3(0, 1, 0).applyQuaternion(q);
   const gun = right && akimbo() ? vmL : vmR, mz = muzzleWorld(gun), list = targets();
-  const ends = [];
+  const ends = [], tally = new Map(), LETHAL = 7;  // shotgun: 3+ pellets within 7 m always kill
   for (let i = 0; i < (w.pellets || 1); i++) {
     const a = Math.tan(sp * Math.sqrt(Math.random())), th = Math.random() * Math.PI * 2;
     const d = f.clone().addScaledVector(rt, a * Math.cos(th)).addScaledVector(up, a * Math.sin(th)).normalize();
     ray.set(o, d); ray.far = 300; const hit = ray.intersectObjects(list, false)[0];
     const end = hit ? hit.point : o.clone().addScaledVector(d, 150);
     if (hit && hit.object.userData.bot) {
-      const hd = hit.object.userData.head, fall = w.falloff ? Math.max(.25, Math.min(1, 1 - (hit.distance - 8) / 25)) : 1;
-      damageBot(hit.object.userData.bot, w.dmg * (hd ? w.head : 1) * fall, hd); spark(end, 0xff3b2a);
+      const bot = hit.object.userData.bot, hd = hit.object.userData.head, fall = w.falloff ? Math.max(.25, Math.min(1, 1 - (hit.distance - LETHAL) / 18)) : 1;
+      const t = tally.get(bot) || { dmg: 0, near: 0, head: false }; tally.set(bot, t);  // one damage call per target and shot
+      t.dmg += w.dmg * (hd ? w.head : 1) * fall; t.head = t.head || hd; if (hit.distance <= LETHAL) t.near++; spark(end, 0xff3b2a);
     } else if (hit) spark(end);
     tracer(mz, end); ends.push(end.toArray().map(v => +v.toFixed(2)));
   }
+  for (const [bot, t] of tally) damageBot(bot, w.pellets && t.near >= 3 ? 200 : t.dmg, t.head);
   if (net.on) netSend({ t: 'shot', w: w.snd, e: ends });
   P.pitch = Math.min(1.5, P.pitch + w.recoil * (1 - P.ads * .45) * (akimbo() ? .6 : 1)); P.yaw += (Math.random() - .5) * w.recoil * .5;
   P.bloom = Math.min(w.bmax, P.bloom + w.bloom);
@@ -685,7 +690,7 @@ addEventListener('mousemove', e => {
 addEventListener('mousedown', e => {
   if (!locked() || P.dead > 0) return;
   if (e.button === 0) { mouse.l = true; if (P.slot === 2) throwKnife(); else { P.trigL = .15; if (!akimbo()) P.sprintOn = false; } }
-  if (e.button === 2) { mouse.r = true; if (akimbo()) P.trigR = .15; else if (canAds()) { P.sprintOn = false; if (S.ads === 'toggle') P.adsTog = !P.adsTog; } }
+  if (e.button === 2) { mouse.r = true; if (canAds()) { P.sprintOn = false; if (S.ads === 'toggle') P.adsTog = !P.adsTog; } }
 });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
 addEventListener('wheel', e => { if (locked()) swap((P.slot + (e.deltaY > 0 ? 1 : 2)) % 3); }, { passive: true });
@@ -706,7 +711,7 @@ function renderStats() {
   const rng = { ar: [3, '중거리'], sg: [1, '근거리'], sr: [5, '장거리'], dmr: [4, '중장거리'] }[S.primary];
   $('lname').textContent = (ak ? '양손 ' : '') + w.name;
   const rows = [['위력 (1발)', shot / 130, Math.round(shot) + (w.pellets ? ` (${w.pellets}산탄)` : '')], ['연사', 60 / rate / 750, Math.round(60 / rate) + '발/분'],
-    ['사거리', rng[0] / 5, rng[1]], ['지향 사격', 1 - (w.hip + (ak ? 1 : 0)) / 10, `퍼짐 ${w.hip + (ak ? 1 : 0)}°`], ['정조준', ak ? 0 : 1 - w.ads / 5, ak ? '불가' : `퍼짐 ${w.ads}°`], ['탄창', w.mag / 30, ak ? `${w.mag} + ${w.mag}발` : `${w.mag}발`]];
+    ['사거리', rng[0] / 5, rng[1]], ['지향 사격', 1 - (w.hip + (ak ? 1 : 0)) / 10, `퍼짐 ${w.hip + (ak ? 1 : 0)}°`], ['정조준', 1 - (ak ? (w.hip + 1) * .65 : w.ads) / 5, `퍼짐 ${ak ? +((w.hip + 1) * .65).toFixed(1) : w.ads}°`], ['탄창', w.mag / 30, ak ? `${w.mag} + ${w.mag}발` : `${w.mag}발`]];
   $('stats').innerHTML = rows.map(([k, v, t]) => `<div class="stat"><span>${k}</span><span class="bar"><i style="width:${Math.round(Math.max(.04, Math.min(1, v)) * 100)}%"></i></span><span>${t}</span></div>`).join('');
 }
 { // 3D weapon rack in the menu
@@ -906,13 +911,17 @@ function updatePlayer(dt) {
   P.roll = lerp(P.roll, P.slide > 0 ? .09 : -.022 * lat * (1 - .6 * P.ads), Math.min(1, (P.slide > 0 ? 8 : 5) * dt));  // lean ~1.3° into a strafe
   cam.rotation.set(P.pitch + CSH.r.x, P.yaw, P.roll + CSH.r.z);
   const za = ease(P.ads), ads = !akimbo() && P.slot !== 2;
-  cam.fov = ads ? lerp(BASE_FOV, w.fov, za) : BASE_FOV; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  cam.fov = ads ? lerp(BASE_FOV, w.fov, za) : lerp(BASE_FOV, BASE_FOV - 8, akimbo() ? za : 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   vmCam.fov = ads ? lerp(60, 54, za) : 60; vmCam.updateProjectionMatrix();  // the gun also comes a touch closer when aiming
 
   // shooting
   if (P.slot !== 2 && P.swapT <= 0 && P.fireDelay <= 0) {
     if (akimbo()) {
-      if (P.reload <= 0) { if (P.trigL > 0 && P.cdL <= 0) { P.trigL = 0; fire(false); } if (P.trigR > 0 && P.cdR <= 0) { P.trigR = 0; fire(true); } }
+      if (P.reload <= 0 && P.trigL > 0) {  // left click alternates hands
+        const ready = r => (r ? P.cdR : P.cdL) <= 0 && P.mag[magKey() + (r ? 'R' : '')] > 0, hand = [!!P.nextR, !P.nextR].find(ready);
+        if (hand !== undefined) { P.trigL = 0; P.nextR = !hand; fire(hand); }
+        else if (!P.mag[magKey()] && !P.mag[magKey() + 'R']) { P.trigL = 0; startReload(); }
+      }
     } else if (P.reload <= 0 && P.cdL <= 0 && (w.auto ? mouse.l : P.trigL > 0)) { P.trigL = 0; fire(false); }
   }
 }
@@ -987,7 +996,7 @@ function updateVM(dt) {
   const pose = (g, side, kick, cyc) => {
     const gun = g.children[0]; if (!gun) return; const u = gun.userData;
     const hip = k === 'pistol' ? [.16, -.15, -.36] : k === 'knife' ? [.2, -.2, -.42] : [.17, -.17, -.45];
-    const ads = [0, -(w.sight || 0), { ar: -.155, sg: -.17, pistol: -.45 }[k] || -.68], b = P.bob, sp = ak ? .3 : 1;  // AR/SG aim: eye ~10 cm behind the rear sight, so the stock passes behind the camera
+    const ads = ak ? [hip[0] * .55, hip[1] + .025, hip[2] - .02] : [0, -(w.sight || 0), { ar: -.155, sg: -.17, pistol: -.45 }[k] || -.68], b = P.bob, sp = ak ? .3 : 1;  // two guns: aiming just draws them toward the centre  // AR/SG aim: eye ~10 cm behind the rear sight, so the stock passes behind the camera
     let x = lerp(hip[0], ads[0], t) * side, y = lerp(hip[1], ads[1], t), z = lerp(hip[2], ads[2], t), rx = 0, ry = 0, rz = 0;
     x += Math.sin(b) * .014 * amp * free * side; y -= Math.abs(Math.cos(b)) * .013 * amp * free; rz += Math.sin(b) * .035 * amp * free;   // figure-8 step bob
     y += Math.sin(P.vmT * 1.7) * .003 * free; rx += Math.sin(P.vmT * 1.7) * .006 * free;                                              // breathing
@@ -1054,7 +1063,10 @@ function updateHUD(dt) {
   const w = curW(), sp = spreadDeg(), scoped = w.scope && P.ads > .85 && !akimbo();
   const gap = Math.tan(rad(sp)) / Math.tan(rad(cam.fov / 2)) * innerHeight / 2 + 3;
   $('ch').style.setProperty('--g', gap.toFixed(1) + 'px');
-  $('ch').style.display = (P.ads < .5 || akimbo()) && !P.sprint && P.slot !== 2 ? 'block' : 'none';
+  const aim = (P.ads < .5 || akimbo()) && !P.sprint && P.slot !== 2, round = w === W.sg;
+  $('ch').style.display = aim && !round ? 'block' : 'none';
+  $('ring').style.display = aim && round ? 'block' : 'none';
+  if (round) $('ring').style.width = $('ring').style.height = (gap * 2).toFixed(0) + 'px';
   $('dot').style.display = P.slot === 2 || (P.ads > .8 && !w.scope && !akimbo()) ? 'block' : 'none';
   $('scope').style.display = scoped ? 'block' : 'none';
   $('rl').style.display = P.reload > 0 ? 'block' : 'none'; $('rl').firstChild.style.width = (1 - P.reload / P.reloadDur) * 100 + '%';
