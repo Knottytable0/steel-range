@@ -540,11 +540,11 @@ function dressRifle(g) {
   if (M0.muzzle === 'comp') { hide('flash_hider'); rod(.015, .075, 0, .015, -.425, attMt.body, 8); for (const z of [-.41, -.43, -.45]) box(.033, .008, .007, 0, .027, z); u.tip = -.465; }
   if (M0.optic) {
     hide('rear_sight', 'front_sight');
-    if (M0.optic === 'x3') { rod(.021, .15, 0, .078, .02, attMt.body, 14); rod(.027, .035, 0, .078, -.065); rod(.025, .03, 0, .078, .095); box(.018, .014, .03, 0, .052, -.01); box(.018, .014, .03, 0, .052, .055); rod(.008, .02, 0, .102, .015).rotation.x = 0; }
+    if (M0.optic === 'x3') { rod(.013, .15, 0, .076, .02, attMt.body, 14); rod(.0175, .03, 0, .076, -.065); rod(.0165, .025, 0, .076, .095); box(.012, .018, .016, 0, .056, -.01); box(.012, .018, .016, 0, .056, .055); rod(.005, .012, 0, .093, .015).rotation.x = 0; }
     else {
-      box(.03, .01, .06, 0, .052, .03);
-      if (M0.optic === 'dot') { const t = add(new THREE.TorusGeometry(.019, .0035, 8, 20), attMt.body, 0, .076, .03); t.userData.att = true; box(.012, .008, .02, 0, .056, .03); add(new THREE.CircleGeometry(.018, 20), attMt.glass, 0, .076, .03); }
-      else { for (const x of [-.021, .021]) box(.006, .042, .045, x, .076, .03, attMt.body); box(.048, .006, .045, 0, .099, .03, attMt.body); box(.04, .008, .045, 0, .055, .03); add(new THREE.PlaneGeometry(.036, .036), attMt.glass, 0, .076, .012); }
+      box(.022, .008, .034, 0, .051, .03);
+      if (M0.optic === 'dot') { const t = add(new THREE.TorusGeometry(.0185, .0013, 6, 24), attMt.body, 0, .075, .03); t.userData.att = true; box(.004, .004, .008, 0, .056, .03); add(new THREE.CircleGeometry(.018, 24), attMt.glass, 0, .075, .03); }
+      else { for (const x of [-.019, .019]) box(.0018, .038, .012, x, .075, .03, attMt.body); box(.0398, .0018, .012, 0, .0945, .03, attMt.body); box(.0398, .0025, .012, 0, .056, .03); add(new THREE.PlaneGeometry(.036, .036), attMt.glass, 0, .075, .028); }
     }
   }
   if (M0.grip === 'vert') { box(.03, .01, .045, 0, -.014, -.235, attMt.dark); add(new THREE.CylinderGeometry(.0145, .0165, .085, 10), attMt.dark, 0, -.06, -.235); }
