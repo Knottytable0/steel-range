@@ -998,6 +998,7 @@ function updateVM(dt) {
     const hip = k === 'pistol' ? [.16, -.15, -.36] : k === 'knife' ? [.2, -.2, -.42] : [.17, -.17, -.45];
     const ads = ak ? [hip[0] * .55, hip[1] + .025, hip[2] - .02] : [0, -(w.sight || 0), { ar: -.155, sg: -.17, pistol: -.45 }[k] || -.68], b = P.bob, sp = ak ? .3 : 1;  // two guns: aiming just draws them toward the centre  // AR/SG aim: eye ~10 cm behind the rear sight, so the stock passes behind the camera
     let x = lerp(hip[0], ads[0], t) * side, y = lerp(hip[1], ads[1], t), z = lerp(hip[2], ads[2], t), rx = 0, ry = 0, rz = 0;
+    if (ak) { rz += .24 * t * side; ry += .07 * t * side; }  // aiming two guns cants them in toward each other
     x += Math.sin(b) * .014 * amp * free * side; y -= Math.abs(Math.cos(b)) * .013 * amp * free; rz += Math.sin(b) * .035 * amp * free;   // figure-8 step bob
     y += Math.sin(P.vmT * 1.7) * .003 * free; rx += Math.sin(P.vmT * 1.7) * .006 * free;                                              // breathing
     x -= sway.x * free * side; y += sway.y * free; ry += sway.x * 1.2 * free; rx += sway.y * .8 * free;                               // mouse lag (not while aiming)
