@@ -47,8 +47,20 @@ body.free canvas#g{cursor:none}canvas#g{position:fixed;inset:0;width:100%;height
 #toast{left:50%;top:62%;transform:translateX(-50%);font-size:15px;font-weight:700;color:var(--hot);opacity:0;transition:opacity .4s}
 #dead{inset:0;display:none;place-items:center;background:rgba(80,0,0,.35);font-size:34px;font-weight:700}
 #menu{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(12,15,19,.55);overflow:auto}
-.card{background:var(--panel);border:1px solid var(--line);width:min(1100px,100%);padding:clamp(18px,3vw,34px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}
-h1{font:700 clamp(34px,5vw,52px)/1.05 "Chakra Petch",sans-serif;margin:0 0 4px;letter-spacing:.02em}
+.card{background:var(--panel);border:1px solid var(--line);width:min(1000px,100%);height:min(620px,calc(100vh - 32px));display:grid;grid-template-columns:230px minmax(0,1fr)}
+aside{display:flex;flex-direction:column;gap:20px;padding:26px 20px;background:#0006;border-right:1px solid var(--line);overflow:auto}
+nav{display:flex;flex-direction:column;gap:2px}
+nav button{background:transparent;color:var(--mute);text-align:left;font-size:17px;padding:0 14px;border-left:3px solid transparent}
+nav button:hover{color:var(--ink);background:#ffffff0a}
+nav button[aria-selected=true]{color:var(--ink);border-left-color:var(--hot);background:#ff6a1318}
+.act{margin-top:auto;display:flex;flex-direction:column;gap:8px}.act #go{min-height:60px;font-size:22px}
+main{overflow:auto;padding:30px 34px}
+.tab>h2:first-child{margin-top:0}.tab[hidden]{display:none}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cards span{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;height:130px;padding:16px;background:linear-gradient(160deg,#27313c,#12171c)}
+.cards b{font-size:20px}.cards small{color:var(--mute);font-size:13px}
+#mpnote{font-size:18px;color:var(--hot);margin:20px 0 4px}
+h1{font:700 30px/1.05 "Chakra Petch",sans-serif;margin:0 0 4px;letter-spacing:.02em}
 h1 em{font-style:normal;color:var(--hot)}
 h2{font-size:15px;color:var(--mute);margin:18px 0 8px;font-weight:700}
 .sub{color:var(--mute);margin:0}
@@ -70,8 +82,8 @@ td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
 td:first-child{width:7.5em;font-family:"Chakra Petch","Noto Sans KR";font-weight:700;color:var(--hot);white-space:nowrap}
 kbd{font:inherit}
 .span{grid-column:1/-1}
-.lo{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px}
-.lov{position:relative;min-height:300px;background:radial-gradient(ellipse at 50% 35%,#2e3946,#101418 75%);border:1px solid var(--line)}
+.lo{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.lov{position:relative;min-height:240px;background:radial-gradient(ellipse at 50% 35%,#2e3946,#101418 75%);border:1px solid var(--line)}
 #lo{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
 .arrow{position:absolute;top:50%;transform:translateY(-50%);width:44px;padding:0;background:#000a;color:var(--ink);border:1px solid var(--line);font-size:16px}
 #lp{left:10px}#ln{right:10px}
@@ -80,7 +92,7 @@ kbd{font:inherit}
 .stat>span:last-child{text-align:right;color:var(--mute);white-space:nowrap}
 .bar{height:6px;background:#ffffff1c}.bar i{display:block;height:100%;background:var(--hot);transition:width .3s}
 .pills.small{margin-top:14px}.pills.small span{min-height:44px;padding:0 10px;font-size:14px}
-@media(max-width:760px){.card{grid-template-columns:minmax(0,1fr)}.lo{grid-template-columns:minmax(0,1fr)}.lov{min-height:230px}#ammo{font-size:34px}}
+@media(max-width:760px){.card{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 32px)}aside{gap:10px;padding:12px;border-right:0}nav{flex-direction:row;flex-wrap:wrap}.act{flex-direction:row;flex-wrap:wrap}main{padding:16px}.cards{grid-template-columns:minmax(0,1fr)}.lov{min-height:230px}#ammo{font-size:34px}}
 @media(prefers-reduced-motion:reduce){#hm.on{animation:none;opacity:1}}
 .mp{display:flex;flex-wrap:wrap;gap:6px}.mp input{background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--ink);padding:8px;font:inherit;width:9em}#code{text-transform:uppercase;letter-spacing:.15em}
 #score{white-space:pre-line}
@@ -100,8 +112,21 @@ kbd{font:inherit}
 <div class="hud" id="dead">쓰러졌습니다</div>
 
 <div id="menu"><div class="card">
-<div class="span"><h1>STEEL<em>/</em>RANGE</h1><p class="sub">해 질 녘 콘크리트 훈련장. 봇 6명이 돌아다니며 반격합니다.</p></div>
-<section class="span lo">
+<aside>
+<h1>STEEL<em>/</em>RANGE</h1>
+<nav role="tablist" aria-label="메뉴"><button role="tab" data-tab="play" aria-controls="t-play" aria-selected="true">출격</button><button role="tab" data-tab="gear" aria-controls="t-gear" aria-selected="false">무기</button><button role="tab" data-tab="multi" aria-controls="t-multi" aria-selected="false">친구 대전</button><button role="tab" data-tab="opt" aria-controls="t-opt" aria-selected="false">설정</button><button role="tab" data-tab="help" aria-controls="t-help" aria-selected="false">조작법</button></nav>
+<div class="act"><button id="go">전투 시작</button><button class="ghost" id="fs">전체 화면</button><div id="msg"></div></div>
+</aside>
+<main>
+<section class="tab" id="t-play" role="tabpanel">
+<h2>맵 선택</h2>
+<div class="pills cards" id="maps"><label><input type="radio" name="map" value="yard"><span><b>컨테이너 야드</b><small>좁은 컨테이너 사이 근접전</small></span></label><label><input type="radio" name="map" value="depot"><span><b>물류 창고</b><small>어두운 실내, 선반 골목</small></span></label><label><input type="radio" name="map" value="range"><span><b>훈련장</b><small>넓은 야외, 장거리 사격</small></span></label><label><input type="radio" name="map" value="lab"><span><b>실험실</b><small>봇 없음, 10·20·30m 표적</small></span></label></div>
+<p class="note" id="mapnote" hidden></p>
+<p class="note">혼자 하면 봇 6명이 돌아다니며 반격합니다. 친구와 하려면 '친구 대전'에서 방을 만드세요.</p>
+<p class="note" id="touch" hidden>이 게임은 키보드와 마우스가 필요합니다.</p>
+</section>
+<section class="tab" id="t-gear" role="tabpanel" hidden>
+<div class="lo">
 <div class="lov"><canvas id="lo" aria-label="주무기 진열대: 총을 클릭해 고르세요"></canvas>
 <button class="arrow" id="lp" aria-label="이전 무기">&#9664;</button><button class="arrow" id="ln" aria-label="다음 무기">&#9654;</button></div>
 <div>
@@ -118,25 +143,26 @@ kbd{font:inherit}
 <label class="chk"><input type="checkbox" id="akp"><span>권총 양손 착용<br><span class="note">2번 무기. 정조준 불가, 좌클릭=왼손, 우클릭=오른손. 달리면서 사격 가능.</span></span></label>
 <p class="note">보조무기: 권총 · 투척 칼 2개</p>
 </div>
+</div>
 </section>
-<div>
-<h2>멀티플레이 (친구 대전)</h2>
-<div class="mp"><input id="nick" maxlength="12" placeholder="닉네임" aria-label="닉네임"><button class="ghost" id="host">방 만들기</button>
-<input id="code" maxlength="6" placeholder="초대코드" aria-label="초대코드" autocomplete="off"><button class="ghost" id="join">참가</button><button class="ghost" id="leave" hidden>방 나가기</button></div>
-<p class="note" id="mpnote">방을 만들면 초대코드가 나옵니다. 친구는 코드를 넣고 참가하세요. 봇 없이 플레이어끼리 싸우고, 방장이 창을 닫으면 방이 끝납니다.</p>
-<h2>맵</h2>
-<div class="pills" id="maps"><label><input type="radio" name="map" value="yard"><span>컨테이너 야드</span></label><label><input type="radio" name="map" value="depot"><span>물류 창고</span></label><label><input type="radio" name="map" value="range"><span>훈련장</span></label><label><input type="radio" name="map" value="lab"><span>실험실</span></label></div>
-<p class="note" id="mapnote"></p>
+<section class="tab" id="t-multi" role="tabpanel" hidden>
+<h2>닉네임</h2>
+<div class="mp"><input id="nick" maxlength="12" placeholder="닉네임" aria-label="닉네임"></div>
+<h2>방 만들기</h2>
+<div class="mp"><button id="host">방 만들기</button></div>
+<h2>초대코드로 참가</h2>
+<div class="mp"><input id="code" maxlength="6" placeholder="초대코드" aria-label="초대코드" autocomplete="off"><button class="ghost" id="join">참가</button><button class="ghost" id="leave" hidden>방 나가기</button></div>
+<p id="mpnote">방을 만들면 초대코드가 나옵니다. 친구는 코드를 넣고 참가하세요.</p>
+<p class="note">최대 8명 개인전, 봇 없음. 맵은 방장이 고르고, 방장이 창을 닫으면 방이 끝납니다.</p>
+</section>
+<section class="tab" id="t-opt" role="tabpanel" hidden>
 <h2>정조준 (우클릭)</h2>
 <div class="pills"><label><input type="radio" name="adsm" value="hold"><span>누르고 있기</span></label><label><input type="radio" name="adsm" value="toggle"><span>한 번 눌러 켜고 끄기</span></label></div>
-<p class="note">브라우저에서는 W를 누른 채 Ctrl을 누르면 Ctrl+W(탭 닫기)로 처리될 수 있어요. 엎드리기·돌핀 다이브 전에 아래 '전체 화면'을 켜면 크롬에서 이를 막아 봅니다.</p>
 <h2>마우스 감도 <span id="sv"></span></h2>
 <input type="range" id="sens" min="0.3" max="3" step="0.1" aria-label="마우스 감도">
-<div class="row"><button id="go">전투 시작</button><button class="ghost" id="fs">전체 화면</button></div>
-<div id="msg"></div>
-</div>
-<div>
-<h2 style="margin-top:6px">조작</h2>
+<p class="note">브라우저에서는 W를 누른 채 Ctrl을 누르면 Ctrl+W(탭 닫기)로 처리될 수 있어요. '전체 화면'을 켜면 크롬에서 이를 막아 봅니다.</p>
+</section>
+<section class="tab" id="t-help" role="tabpanel" hidden>
 <table>
 <tr><td>W A S D</td><td>이동</td></tr>
 <tr><td>Shift</td><td>한 번 누르면 계속 달리기 (W를 떼면 멈춤). 달리는 중 한 번 더 누르면 전력질주(최대 4초). 장전 중에 누르면 장전 캔슬 후 바로 달리기</td></tr>
@@ -151,8 +177,8 @@ kbd{font:inherit}
 <tr><td>Esc</td><td>일시정지 · 설정</td></tr>
 </table>
 <p class="note">탄퍼짐은 정조준 &lt; 앉기 &lt; 서기 &lt; 걷기 &lt; 공중 순으로 커지고, 연사하면 조금씩 벌어집니다. 화면 가운데 조준선 간격이 지금 탄퍼짐입니다.</p>
-<p class="note" id="touch" hidden>이 게임은 키보드와 마우스가 필요합니다.</p>
-</div>
+</section>
+</main>
 </div></div>
 
 <script>addEventListener('error', e => { const m = document.getElementById('msg'); if (!m) return;
@@ -714,7 +740,7 @@ function renderStats() {
     $('ln').addEventListener('click', () => pickW(ids[(ids.indexOf(S.primary) + 1) % 4]));
     const loop = now => {
       const dt = Math.min(.05, (now - last) / 1000); last = now;
-      if ($('menu').style.display !== 'none') {
+      if ($('menu').style.display !== 'none' && cv.clientWidth) {
         if (cv.clientWidth !== cw || cv.clientHeight !== ch) { cw = cv.clientWidth; ch = cv.clientHeight; lr.setSize(cw, ch, false); cm.aspect = cw / Math.max(1, ch);
           cm.fov = cm.aspect < 1.3 ? 52 : 34; cm.updateProjectionMatrix(); }
         spin += dt * .8;
@@ -741,6 +767,12 @@ $('menu').addEventListener('change', e => {
   else if (t.name === 'map') { if (net.on && !net.host) { syncMenu(); return; } changeMap(t.value); if (net.on) netSend({ t: 'map', map: S.map }); }
   else if (t.name === 'adsm') S.ads = t.value;
   save(); syncMenu();
+});
+document.querySelector('nav').addEventListener('click', e => {
+  const t = e.target.dataset.tab; if (!t) return;
+  for (const b of e.currentTarget.children) b.setAttribute('aria-selected', b === e.target);
+  for (const q of document.querySelectorAll('.tab')) q.hidden = q.id !== 't-' + t;
+  document.querySelector('main').scrollTop = 0;
 });
 $('sens').addEventListener('input', e => { S.sens = +e.target.value; save(); syncMenu(); });
 $('go').addEventListener('click', () => {
