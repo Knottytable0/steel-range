@@ -82,6 +82,8 @@ kbd{font:inherit}
 .pills.small{margin-top:14px}.pills.small span{min-height:44px;padding:0 10px;font-size:14px}
 @media(max-width:760px){.card{grid-template-columns:minmax(0,1fr)}.lo{grid-template-columns:minmax(0,1fr)}.lov{min-height:230px}#ammo{font-size:34px}}
 @media(prefers-reduced-motion:reduce){#hm.on{animation:none;opacity:1}}
+.mp{display:flex;flex-wrap:wrap;gap:6px}.mp input{background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--ink);padding:8px;font:inherit;width:9em}#code{text-transform:uppercase;letter-spacing:.15em}
+#score{white-space:pre-line}
 </style></head><body>
 <canvas id="g"></canvas>
 <div class="hud" id="scope"></div>
@@ -118,6 +120,10 @@ kbd{font:inherit}
 </div>
 </section>
 <div>
+<h2>멀티플레이 (친구 대전)</h2>
+<div class="mp"><input id="nick" maxlength="12" placeholder="닉네임" aria-label="닉네임"><button class="ghost" id="host">방 만들기</button>
+<input id="code" maxlength="6" placeholder="초대코드" aria-label="초대코드" autocomplete="off"><button class="ghost" id="join">참가</button><button class="ghost" id="leave" hidden>방 나가기</button></div>
+<p class="note" id="mpnote">방을 만들면 초대코드가 나옵니다. 친구는 코드를 넣고 참가하세요. 봇 없이 플레이어끼리 싸우고, 방장이 창을 닫으면 방이 끝납니다.</p>
 <h2>맵</h2>
 <div class="pills" id="maps"><label><input type="radio" name="map" value="yard"><span>컨테이너 야드</span></label><label><input type="radio" name="map" value="depot"><span>물류 창고</span></label><label><input type="radio" name="map" value="range"><span>훈련장</span></label><label><input type="radio" name="map" value="lab"><span>실험실</span></label></div>
 <p class="note" id="mapnote"></p>
@@ -154,6 +160,7 @@ kbd{font:inherit}
   m.textContent = /WebGL/i.test(t) ? '3D 그래픽(WebGL)을 켤 수 없어요. 크롬 설정 > 시스템 > "가능한 경우 그래픽 가속 사용"을 켜고 크롬을 다시 시작하세요.'
     : !t ? '3D 엔진을 불러오지 못했어요. 인터넷 연결이나 광고 차단 확장 프로그램을 확인하세요.' : '오류: ' + t; }, true);</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -332,7 +339,7 @@ function makeBot() {
 }
 const randPt = v => v.set((Math.random() - .5) * 2 * (HALF - 2), 0, (Math.random() - .5) * 2 * (HALF - 2));
 function spawnBot(b) {
-  if (MAPS[S.map] && MAPS[S.map].noBots) { b.dead = true; b.respawn = Infinity; b.g.visible = false; return; }
+  if (net.on || MAPS[S.map] && MAPS[S.map].noBots) { b.dead = true; b.respawn = Infinity; b.g.visible = false; return; }
   let far = spawns.filter(s => Math.hypot(s[0] - P.pos.x, s[1] - P.pos.z) > HALF * .6); if (!far.length) far = spawns;
   const s = far[Math.random() * far.length | 0]; b.pos.set(s[0], 0, s[1]); b.vy = 0;
   b.hp = 100; b.dead = false; b.g.rotation.set(0, 0, 0); b.cd = 1 + Math.random(); randPt(b.tgt); b.g.visible = true;
@@ -343,6 +350,7 @@ const P = { pos: new V3(0, 0, 0), vel: new V3(), vy: 0, ground: true, crouch: fa
   sprintOn: false, tac: false, tacE: 4, tacT: 0, dive: false, prone: false, hp: 100, hurtT: 9, dead: 0, slot: 0, mag: { p: 0, pR: 0, s: 12, sR: 12 }, reload: 0, reloadDur: 1, cdL: 0, cdR: 0, trigL: 0, trigR: 0,
   adsTog: false, ads: 0, bloom: 0, knives: 2, kReg: 0, eye: 1.65, sprint: false, sprT: 0, fireDelay: 0, swapT: 0, vaulted: false, slideTac: false, climb: null, lift: 0, shotT: 0, carryW: 1, kickL: 0, kickR: 0, cycL: 0, cycR: 0, land: 0, vmT: 0, slT: 0, crT: 0, throwT: 0, bob: 0, roll: 0, autoR: 0 };
 let kills = 0, deaths = 0, running = false, started = false;
+const net = { on: false, host: false, peer: null, conn: null, conns: new Map(), players: new Map(), id: '', code: '', lastHit: '', next: 1 };
 const keys = {}, mouse = { l: false, r: false }, sway = { x: 0, y: 0 };
 const akimbo = () => (P.slot === 0 && S.primary === 'sg' && S.akimbo) || (P.slot === 1 && S.akp);
 const magKey = () => P.slot === 0 ? 'p' : 's';
@@ -352,7 +360,13 @@ const rateOf = () => akimbo() && P.slot === 0 ? AKIMBO_RATE : curW().rate;
 const canAds = () => P.slot !== 2 && !akimbo();
 function refill() { const w = W[S.primary]; P.mag.p = w.mag; P.mag.pR = w.mag; P.mag.s = P.mag.sR = W.pistol.mag; P.knives = 2; }
 function respawnPlayer() {
-  const s = spawns[Math.random() * spawns.length | 0]; P.pos.set(s[0], 0, s[1]); P.vel.set(0, 0, 0); P.vy = 0;
+  let s = spawns[Math.random() * spawns.length | 0];
+  if (net.on) {  // spawn at the point farthest from everyone else
+    const list = S.map === 'lab' ? [[0, 15], [-18, 18], [18, 18], [-10, -19], [10, -19]] : spawns, others = [...net.players.values()].filter(r => r.b).map(r => r.b.pos);
+    const gap = q => Math.min(1e3, ...others.map(o => Math.hypot(o.x - q[0], o.z - q[1]))) + Math.random() * 4;
+    s = list.map(q => [gap(q), q]).sort((a, b) => b[0] - a[0])[0][1];
+  }
+  P.pos.set(s[0], 0, s[1]); P.vel.set(0, 0, 0); P.vy = 0;
   P.yaw = Math.atan2(s[0], s[1]); P.pitch = 0; P.hp = 100; P.crouch = false; P.slide = 0; P.climb = null; P.reload = 0; refill();
 }
 
@@ -532,7 +546,8 @@ function spreadDeg() {
   return base * m + P.bloom * (1 - P.ads * .7);
 }
 function damageBot(b, d, head) {
-  if (b.dead) return; b.hp -= d; b.flash = .1; snd('hit');
+  if (b.dead) return;
+  if (b.remote) { b.flash = .1; snd('hit'); hitmark(false); netSend({ t: 'hit', to: b.id, d, head: !!head }); return; }  // the victim keeps its own health b.hp -= d; b.flash = .1; snd('hit');
   if (b.hp <= 0) { b.dead = true; b.respawn = 4; kills++; feed('봇 처치' + (head ? ' · 헤드샷' : '')); hitmark(true); } else hitmark(false);
 }
 function targets() { return solids.concat(botMeshes.filter(m => !m.userData.bot.dead)); }
@@ -543,6 +558,7 @@ function fire(right) {
   const sp = rad(spreadDeg()), o = cam.position.clone(), q = cam.quaternion;
   const f = new V3(0, 0, -1).applyQuaternion(q), rt = new V3(1, 0, 0).applyQuaternion(q), up = new V3(0, 1, 0).applyQuaternion(q);
   const gun = right && akimbo() ? vmL : vmR, mz = muzzleWorld(gun), list = targets();
+  const ends = [];
   for (let i = 0; i < (w.pellets || 1); i++) {
     const a = Math.tan(sp * Math.sqrt(Math.random())), th = Math.random() * Math.PI * 2;
     const d = f.clone().addScaledVector(rt, a * Math.cos(th)).addScaledVector(up, a * Math.sin(th)).normalize();
@@ -552,8 +568,9 @@ function fire(right) {
       const hd = hit.object.userData.head, fall = w.falloff ? Math.max(.25, Math.min(1, 1 - (hit.distance - 8) / 25)) : 1;
       damageBot(hit.object.userData.bot, w.dmg * (hd ? w.head : 1) * fall, hd); spark(end, 0xff3b2a);
     } else if (hit) spark(end);
-    tracer(mz, end);
+    tracer(mz, end); ends.push(end.toArray().map(v => +v.toFixed(2)));
   }
+  if (net.on) netSend({ t: 'shot', w: w.snd, e: ends });
   P.pitch = Math.min(1.5, P.pitch + w.recoil * (1 - P.ads * .45) * (akimbo() ? .6 : 1)); P.yaw += (Math.random() - .5) * w.recoil * .5;
   P.bloom = Math.min(w.bmax, P.bloom + w.bloom);
   if (right && akimbo()) P.kickL = 1; else P.kickR = 1;
@@ -582,7 +599,8 @@ function throwKnife() {
 }
 function hurt(d) {
   if (P.dead > 0) return; P.hp -= d; P.hurtT = 0;
-  if (P.hp <= 0) { P.dead = 2.5; deaths++; $('dead').style.display = 'grid'; feed('쓰러짐'); }
+  if (P.hp <= 0) { P.dead = 2.5; deaths++; $('dead').style.display = 'grid';
+    if (net.on) { netSend({ t: 'die', by: net.lastHit }); scoreKill(net.lastHit, net.id); } else feed('쓰러짐'); }
 }
 
 // ---------- input ----------
@@ -720,7 +738,7 @@ $('menu').addEventListener('change', e => {
   const t = e.target;
   if (t.name === 'prim') { S.primary = t.value; loadoutDirty = true; } else if (t.id === 'ak') { S.akimbo = t.checked; loadoutDirty = true; }
   else if (t.id === 'akp') { S.akp = t.checked; loadoutDirty = true; }
-  else if (t.name === 'map') { S.map = t.value; buildMap(S.map); respawnPlayer(); bots.forEach(spawnBot); equip(); }
+  else if (t.name === 'map') { if (net.on && !net.host) { syncMenu(); return; } changeMap(t.value); if (net.on) netSend({ t: 'map', map: S.map }); }
   else if (t.name === 'adsm') S.ads = t.value;
   save(); syncMenu();
 });
@@ -1015,9 +1033,142 @@ function updateHUD(dt) {
   $('vig').style.opacity = Math.max(0, (1 - P.hp / 100) * .9, P.hurtT < .25 ? .6 : 0);
   const tags = [P.sprint && !P.tac && '달리기', P.tac && '전력질주', P.dive && '돌핀 다이브', P.prone && !P.dive && '엎드림', P.slide > 0 && '슬라이딩', P.crouch && P.slide <= 0 && '앉기', P.ads > .5 && '정조준', !P.ground && '공중', P.reload > 0 && '장전 중', akimbo() && P.sprint && '달리며 사격 가능'].filter(Boolean);
   const tg = tags.join('|'); if ($('tags').dataset.v !== tg) { $('tags').dataset.v = tg; $('tags').innerHTML = tags.map(s => `<span>${s}</span>`).join(''); }
-  $('score').textContent = `처치 ${kills} · 사망 ${deaths}`;
+  const sc = `처치 ${kills} · 사망 ${deaths}` + (net.on ? `\n방 ${net.code}` + [...net.players.values()].map(r => `\n${r.name}  ${r.k} / ${r.d}`).join('') : '');
+  if ($('score').textContent !== sc) $('score').textContent = sc;
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
   if (P.dead > 0) $('dead').textContent = `쓰러졌습니다 · ${Math.ceil(P.dead)}`;
+}
+
+// ---------- multiplayer: peer-to-peer (WebRTC via PeerJS), the room host relays ----------
+// shortcut: clients are trusted (shooter decides hits, victim keeps health); fine among friends, needs a real server against cheaters
+const PREFIX = 'steelrange-v1-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MAXP = 8;
+const num = (v, lim = 500) => Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0;
+const cleanName = v => String(v || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 12) || '플레이어';
+const myName = () => cleanName($('nick').value);
+const mpNote = t => { $('mpnote').textContent = t; };
+const nameOf = id => id === net.id ? myName() : net.players.has(id) ? net.players.get(id).name : '?';
+function netSend(m, except) {
+  if (!net.on) return;
+  if (!net.host) { if (net.conn && net.conn.open) net.conn.send(m); return; }
+  const out = { ...m, from: m.from || net.id };
+  for (const [id, c] of net.conns) if (id !== except && c.open && (out.t !== 'hit' || id === out.to)) c.send(out);
+}
+function avatar(name) {
+  const b = makeBot(); bots.pop(); b.remote = true; b.g.rotation.order = 'YXZ'; b.dead = false;
+  const tex = canvasTex(256, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#000'; x.strokeText(name, w / 2, 44); x.fillStyle = '#fff'; x.fillText(name, w / 2, 44); }, 1, 1);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true })); tag.scale.set(1.3, .33, 1); tag.position.y = 2.3; b.g.add(tag); b.g.visible = false;
+  return b;
+}
+function addPlayer(id, name, k = 0, d = 0) {
+  if (id === net.id || net.players.has(id)) return;
+  const b = avatar(name); b.id = id; net.players.set(id, { name, k, d, b, to: null, yaw: 0, pose: 0 });
+}
+function dropPlayer(id) {
+  const r = net.players.get(id); if (!r) return; net.players.delete(id); scene.remove(r.b.g);
+  for (let i = botMeshes.length - 1; i >= 0; i--) if (botMeshes[i].userData.bot === r.b) botMeshes.splice(i, 1);
+  feed(r.name + ' 퇴장');
+}
+function scoreKill(by, victim) {
+  const k = net.players.get(by), v = net.players.get(victim);
+  if (by === net.id) { kills++; hitmark(true); } else if (k) k.k++;
+  if (v) v.d++;
+  feed(`${nameOf(by)} ▶ ${nameOf(victim)}`);
+}
+function changeMap(id) { S.map = id; buildMap(S.map); respawnPlayer(); bots.forEach(spawnBot); equip(); syncMenu(); }
+function onData(m, from) {  // everything from the network is untrusted: check shape and clamp
+  if (!m || typeof m !== 'object') return;
+  const r = net.players.get(from);
+  if (m.t === 'st' && r) {
+    r.to = new V3(num(m.x), num(m.y), num(m.z)); r.yaw = num(m.yaw, 1e6); r.pose = m.pose | 0;
+    if (!r.b.g.visible) r.b.pos.copy(r.to);
+    r.b.dead = !!m.dead; r.b.g.visible = !m.dead;
+  } else if (m.t === 'shot' && r && Array.isArray(m.e)) {
+    const a = r.b.pos.clone(); a.y += r.pose >= 2 ? .5 : 1.4;
+    m.e.slice(0, 12).forEach(e => { if (!Array.isArray(e)) return; const end = new V3(num(e[0]), num(e[1]), num(e[2])); tracer(a, end); spark(end); });
+    if (typeof m.w === 'string' && Object.hasOwn(SND, m.w)) snd(m.w, Math.max(.08, 1 - a.distanceTo(cam.position) / 60));
+  } else if (m.t === 'hit' && m.to === net.id) {
+    if (P.dead <= 0) { net.lastHit = from; hurt(Math.max(0, num(m.d, 250))); }
+  } else if (m.t === 'die' && r) scoreKill(String(m.by), from);
+}
+function hostConn(c) {
+  let id = '';
+  c.on('data', m => {
+    if (!m || typeof m !== 'object') return;
+    if (!id) {  // first message must be hello
+      if (m.t !== 'hello') return;
+      if (net.conns.size >= MAXP - 1) { c.send({ t: 'full' }); setTimeout(() => c.close(), 500); return; }
+      id = 'p' + net.next++; const name = cleanName(m.name);
+      c.send({ t: 'welcome', id, map: S.map, players: [{ id: net.id, name: myName(), k: kills, d: deaths }, ...[...net.players].map(([i, r]) => ({ id: i, name: r.name, k: r.k, d: r.d }))] });
+      net.conns.set(id, c); addPlayer(id, name); netSend({ t: 'join', from: id, name }, id); feed(name + ' 참가'); return;
+    }
+    if (!['st', 'shot', 'hit', 'die'].includes(m.t)) return;
+    const out = { ...m, from: id };  // the sender id comes from the connection, never from the message
+    onData(out, id); netSend(out, id);
+  });
+  const gone = () => { if (!id || !net.conns.delete(id)) return; netSend({ t: 'leave', from: id }); dropPlayer(id); };
+  c.on('close', gone); c.on('error', gone);
+}
+function clientData(m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'welcome') {
+    net.id = String(m.id); net.on = true; kills = deaths = 0;
+    (Array.isArray(m.players) ? m.players.slice(0, MAXP) : []).forEach(q => addPlayer(String(q.id), cleanName(q.name), q.k | 0, q.d | 0));
+    changeMap(Object.hasOwn(MAPS, m.map) ? m.map : 'yard'); mpNote(`방 ${net.code}에 참가했습니다. '전투 시작'을 누르세요.`);
+  } else if (m.t === 'full') leaveRoom('방이 가득 찼습니다.');
+  else if (!net.on) return;
+  else if (m.t === 'join') { addPlayer(String(m.from), cleanName(m.name)); feed(cleanName(m.name) + ' 참가'); }
+  else if (m.t === 'leave') dropPlayer(String(m.from));
+  else if (m.t === 'map') { if (Object.hasOwn(MAPS, m.map)) changeMap(m.map); }
+  else onData(m, String(m.from));
+}
+function roomUI(busy) { $('host').hidden = $('join').hidden = $('code').hidden = busy; $('leave').hidden = !busy; $('nick').disabled = busy; }
+function leaveRoom(why) {
+  const peer = net.peer, was = net.on; net.on = false; net.peer = net.conn = null; net.conns.clear(); if (peer) peer.destroy();
+  [...net.players.keys()].forEach(dropPlayer); net.host = false; net.lastHit = ''; roomUI(false);
+  if (was) { kills = deaths = 0; changeMap(S.map); }
+  mpNote(why || '방에서 나왔습니다.');
+}
+function openRoom(asHost, tries = 0) {
+  if (typeof Peer === 'undefined') return mpNote('멀티 연결 도구를 불러오지 못했어요. 광고 차단 기능이나 인터넷을 확인하세요.');
+  const code = asHost ? Array.from(crypto.getRandomValues(new Uint32Array(6)), v => ABC[v % ABC.length]).join('') : $('code').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) return mpNote('초대코드 6자리를 입력하세요.');
+  try { localStorage.setItem('steelrange-nick', myName()); } catch (e) {}
+  const peer = asHost ? new Peer(PREFIX + code) : new Peer(); net.peer = peer; net.code = code; net.host = asHost; roomUI(true); mpNote('연결 중...');
+  const fail = why => { if (net.peer === peer) leaveRoom(why); };
+  const wait = setTimeout(() => { if (!net.on) fail('연결하지 못했어요. 코드를 확인하거나 다른 네트워크에서 시도하세요.'); }, 15000);
+  peer.on('open', () => {
+    if (net.peer !== peer) return;
+    if (asHost) { clearTimeout(wait); net.on = true; net.id = 'h'; net.next = 1; kills = deaths = 0; changeMap(S.map); mpNote(`초대코드: ${code} — 친구에게 알려주고 '전투 시작'을 누르세요.`); return; }
+    const c = peer.connect(PREFIX + code, { reliable: true }); net.conn = c;
+    c.on('open', () => c.send({ t: 'hello', name: myName() }));
+    c.on('data', m => { if (net.peer === peer) { if (m && m.t === 'welcome') clearTimeout(wait); clientData(m); } });
+    c.on('close', () => fail('방장이 나가서 방이 끝났습니다.'));
+  });
+  peer.on('connection', c => { if (asHost) hostConn(c); });
+  peer.on('disconnected', () => { if (net.peer === peer && !peer.destroyed) peer.reconnect(); });  // signalling server only; existing links stay up
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id' && tries < 3) { clearTimeout(wait); net.peer = null; peer.destroy(); return openRoom(true, tries + 1); }
+    if (e.type === 'peer-unavailable') return fail('그 코드의 방이 없습니다.');
+    if (!net.on) fail('연결 오류: ' + e.type);
+  });
+}
+$('host').addEventListener('click', () => openRoom(true));
+$('join').addEventListener('click', () => openRoom(false));
+$('leave').addEventListener('click', () => leaveRoom());
+try { $('nick').value = localStorage.getItem('steelrange-nick') || ''; } catch (e) {}
+setInterval(() => {  // own state, 20 times a second (kept running while the menu is open)
+  if (net.on) netSend({ t: 'st', x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), yaw: +P.yaw.toFixed(3), pose: P.dive ? 3 : P.prone ? 2 : (P.crouch || P.slide > 0) ? 1 : 0, dead: P.dead > 0 });
+}, 50);
+function updateNet(dt) {  // smooth the other players between updates
+  const k = Math.min(1, 15 * dt);
+  for (const r of net.players.values()) {
+    if (!r.to) continue; const b = r.b;
+    if (b.pos.distanceTo(r.to) > 5) b.pos.copy(r.to); else b.pos.lerp(r.to, k);
+    const flat = r.pose >= 2;
+    b.g.rotation.set(flat ? Math.PI / 2 : 0, r.yaw + Math.PI, 0);
+    b.g.scale.y = r.pose === 1 ? .68 : 1; if (flat) b.pos.y = Math.max(b.pos.y, r.to.y + .22);
+    b.flash = Math.max(0, b.flash - dt); b.body.emissive.setHex(b.flash > 0 ? 0x992200 : 0);
+  }
 }
 
 // ---------- start ----------
@@ -1028,7 +1179,8 @@ function frame(now) {
   if (running) { updatePlayer(dt); updateBots(dt); updateVM(dt); updateHUD(dt); }
   else { if (!started) P.yaw += dt * .05; cam.position.set(P.pos.x, P.pos.y + P.eye, P.pos.z); cam.rotation.set(P.pitch, P.yaw, 0); cam.updateMatrixWorld(); }
   if (!running) updateVM(0);
-  updateFx(running ? dt : 0);
+  updateNet(dt);
+  updateFx(net.on ? dt : running ? dt : 0);
   R.clear(); R.render(scene, cam); R.clearDepth(); R.render(vmScene, vmCam);
   requestAnimationFrame(frame);
 }
