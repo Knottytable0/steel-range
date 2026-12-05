@@ -865,20 +865,56 @@ function armHand(side, x, y, z) {
   const h = armGroup(side), ref = HANDS.ar[side === 'r' ? 0 : 1];  // 'w' and 'l' share the left reference
   h.position.copy(ARMS[side].at).sub(new V3(...ref)).add(new V3(x, y, z)); h.userData.home = h.position.clone(); return h;
 }
-// the AK file keeps its reload motion, but its hands are swapped for ours, riding on its wrist bones
+// the AK file keeps its reload motion, but its hands are swapped for ours: a second, skinned copy of the rifle arms, held
+// in the rifle's grip pose. Each frame the arm moves with the AK palm and every finger bends by as much as the AK's does.
+// [rifle finger bone, AK finger bone], knuckle to tip; AK numbering runs on from these starts
+const AK_FINGERS = ['r', 'l'].flatMap(s => {
+  const ar = s === 'r' ? ['084 085 086', '081 082 083', '077 078 079', '075 00 01', '071 072 073'] : ['032 033 034', '025 026 027', '029 030 031', '040 041 042', '036 037 038'];
+  const ak = s === 'r' ? [16, 20, 24, 28, 32] : [37, 41, 45, 49, 52];
+  return ['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap((f, n) => {
+    const ids = ar[n].split(' ');
+    return [0, 1, 2].map(i => [s, `${f}_0${i + 1}_${s}_${ids[i]}`, f === 'thumb' ? (i ? `bn_thumb_${s}_00${i}_0${ak[n] + i}` : `bn_thumb_${s}_inhand_001_0${ak[n]}`) : `bn_${f}_${s}_00${i + 1}_0${ak[n] + i}`]);
+  });
+});
 function akArms() {
   const rig = rigs.ak; if (!rig || !ARMS.r || rig.armed) return; rig.armed = true;
-  rig.play(false); rig.mixer.setTime(0);
-  rig.root.traverse(o => { if (o.isMesh && o.material.name === 'lambert1') o.visible = false; });
-  const hold = new THREE.Group(); hold.add(rig.root); hold.updateMatrixWorld(true);
-  const at = o => rig.root.worldToLocal(o.getWorldPosition(new V3()));
-  const list = [['r', 'bn_middle_r_001_024'], ['l', 'bn_middle_l_001_045']].map(([side, name]) => {
-    const h = armGroup(side), palm = rig.root.getObjectByName(name), from = at(palm);
-    h.scale.setScalar(1 / rig.s); h.rotation.y = -rig.ry; h.position.copy(from); rig.root.add(h); return { h, palm };
-  });
-  // only the hand's travel is copied: taking its rotation too swings our long forearm across the screen
-  rig.follow = () => { rig.root.updateWorldMatrix(true, true); for (const { h, palm } of list) h.position.copy(at(palm)); };
-  hold.remove(rig.root);
+  const c = RIGS.ar;
+  new THREE.GLTFLoader().load(c.file, file => {
+    rig.play(false); rig.mixer.setTime(0);
+    rig.root.traverse(o => { if (o.isMesh && o.material.name === 'lambert1') o.visible = false; });
+    const arms = file.scene, holder = new THREE.Group(), space = new THREE.Group();  // space: gun coordinates inside the AK rig
+    arms.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.material.map) o.material.map.encoding = THREE.LinearEncoding; } });
+    holder.add(arms); holder.scale.setScalar(c.s); holder.rotation.y = c.ry; holder.position.fromArray(c.at); space.add(holder);
+    const pose = new THREE.AnimationMixer(arms); pose.clipAction(THREE.AnimationClip.findByName(file.animations, c.clip)).play(); pose.setTime(0);
+    rig.root.updateMatrix(); space.applyMatrix4(new THREE.Matrix4().copy(rig.root.matrix).invert()); rig.root.add(space);
+    rig.root.updateWorldMatrix(true, true);
+    const quat = o => space.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(o.getWorldQuaternion(new THREE.Quaternion()));
+    const inHand = (o, hand) => quat(hand).invert().multiply(quat(o));
+    const sides = {};
+    for (const [side, palm, wrist, up, hand] of [['r', 'bn_middle_r_001_024', 'bn_middle_inhand_003_023', 'upperarm_r_058', 'hand_r_067'], ['l', 'bn_middle_l_001_045', 'bn_middle_inhand_003_044', 'upperarm_l_012', 'hand_l_021']]) {
+      const akHand = rig.root.getObjectByName(wrist).parent.parent, myHand = arms.getObjectByName(hand), bone = arms.getObjectByName(up);
+      sides[side] = { palm: rig.root.getObjectByName(palm), akHand, bone, home: bone.position.clone(),
+        // turns a finger's bend measured in the AK hand's axes into our hand's axes
+        turn: quat(myHand).invert().multiply(quat(akHand)), myHand };
+    }
+    const fingers = AK_FINGERS.map(([side, mine, theirs]) => {
+      const S = sides[side], my = arms.getObjectByName(mine), ak = rig.root.getObjectByName(theirs);
+      return my && ak ? { S, my, ak, ak0: inHand(ak, S.akHand), my0: inHand(my, S.myHand) } : null; }).filter(Boolean);
+    rig.fingers = fingers.length;
+    rig.follow = () => {
+      rig.root.updateWorldMatrix(true, true);
+      for (const [side, S] of Object.entries(sides)) {  // only the hand's travel: taking its rotation too swings the long forearm across the screen
+        const move = space.worldToLocal(S.palm.getWorldPosition(new V3())).sub(ARMS[side].at);
+        const world = space.localToWorld(move).sub(space.getWorldPosition(new V3())), from = S.bone.parent.getWorldPosition(new V3());
+        S.bone.position.copy(S.home).add(S.bone.parent.worldToLocal(world.add(from)));
+      }
+      for (const { S, my, ak, ak0, my0 } of fingers) {
+        const bend = inHand(ak, S.akHand).multiply(ak0.clone().invert()), target = S.turn.clone().multiply(bend).multiply(S.turn.clone().invert()).multiply(my0);
+        my.quaternion.copy(inHand(my.parent, S.myHand).invert().multiply(target)); my.updateWorldMatrix(false, true);
+      }
+    };
+    rig.follow(); equip();
+  }, undefined, () => { rig.armed = false; });
 }
 // attachment models © D_U, CC BY 4.0. Each file is a set laid out side by side: pick a node by name and rebase it.
 // [key, file, node, scale, anchor]  anchor 'rail': bottom centre; 'bore': rear face on the bore line
