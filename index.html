@@ -182,7 +182,7 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
 <main>
 <section class="tab" id="t-play" role="tabpanel">
 <h2>맵 선택</h2>
-<div class="pills cards" id="maps"><label><input type="radio" name="map" value="zombie"><span><b>좀비: 폐기 연구소</b><small>혼자 하는 라운드 생존. 문, 전원, 퍼크, 4단계 과부하, 탈출</small></span></label><label><input type="radio" name="map" value="district"><span><b>기동 훈련 지구</b><small>대형 3라인: 원거리·중거리·근거리, 벽타기와 지붕 점프</small></span></label><label><input type="radio" name="map" value="yard"><span><b>컨테이너 야드</b><small>좁은 컨테이너 사이 근접전</small></span></label><label><input type="radio" name="map" value="depot"><span><b>물류 창고</b><small>어두운 실내, 선반 골목</small></span></label><label><input type="radio" name="map" value="range"><span><b>훈련장</b><small>넓은 야외, 장거리 사격</small></span></label><label><input type="radio" name="map" value="lab"><span><b>실험실</b><small>봇 없음, 10·20·30m 표적</small></span></label></div>
+<div class="pills cards" id="maps"><label><input type="radio" name="map" value="zombie"><span><b>좀비: 빈민촌</b><small>혼자 하는 라운드 생존. 전원, 퍼크, 4단계 과부하, 탈출</small></span></label><label><input type="radio" name="map" value="district"><span><b>기동 훈련 지구</b><small>대형 3라인: 원거리·중거리·근거리, 벽타기와 지붕 점프</small></span></label><label><input type="radio" name="map" value="yard"><span><b>컨테이너 야드</b><small>좁은 컨테이너 사이 근접전</small></span></label><label><input type="radio" name="map" value="depot"><span><b>물류 창고</b><small>어두운 실내, 선반 골목</small></span></label><label><input type="radio" name="map" value="range"><span><b>훈련장</b><small>넓은 야외, 장거리 사격</small></span></label><label><input type="radio" name="map" value="lab"><span><b>실험실</b><small>봇 없음, 10·20·30m 표적</small></span></label></div>
 <p class="note" id="mapnote" hidden></p>
 <p class="note">혼자 하면 봇(6~10명)이 돌아다니며 반격합니다. 친구와 하려면 '친구 대전'에서 방을 만드세요.</p>
 <p class="note" id="touch" hidden>이 게임은 키보드와 마우스가 필요합니다.</p>
@@ -260,6 +260,7 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
   m.textContent = /WebGL/i.test(t) ? '3D 그래픽(WebGL)을 켤 수 없어요. 크롬 설정 > 시스템 > "가능한 경우 그래픽 가속 사용"을 켜고 크롬을 다시 시작하세요.'
     : !t ? '3D 엔진을 불러오지 못했어요. 인터넷 연결이나 광고 차단 확장 프로그램을 확인하세요.' : '오류: ' + t; }, true);</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
 {
@@ -491,15 +492,58 @@ MAPS.district = { name: '기동 훈련 지구', half: 45, sky: 0x9db8c8, fog: [7
 function buildMap(id) {
   const m = MAPS[id] || MAPS.range;
   for (const o of [...MAP.children]) { MAP.remove(o); if (o.geometry) o.geometry.dispose(); }
-  solids.length = 0; boxes.length = 0; HALF = m.half;
+  solids.length = 0; boxes.length = 0; HALF = m.half; MESH = null; FLOOR_Y = 0;
   scene.background.setHex(m.sky); scene.fog.color.setHex(m.sky); scene.fog.near = m.fog[0]; scene.fog.far = m.fog[1];
   sun.intensity = m.sun; hemi.intensity = m.hemi; m.build();
   curMap = Object.hasOwn(MAPS, id) ? id : 'range'; holes.clear(); stains.clear(); MAP.children.forEach(o => o.isMesh && tileUV(o));
   for (let i = 0; i < (m.noBots ? 0 : 46); i++) { const q = new THREE.Mesh(stainGeo, stainMat); q.rotation.set(-Math.PI / 2, 0, Math.random() * 6); q.position.set((Math.random() - .5) * 2 * m.half, .006, (Math.random() - .5) * 2 * m.half); q.scale.set(.6 + Math.random() * 3, .4 + Math.random() * 2, 1); stains.add(q); }
   applyGfx();
 }
+// mesh maps collide with their real triangles, bucketed on a 2 m grid; MESH is null on the box-built maps
+let MESH = null, FLOOR_Y = 0;
+const CELL = 2, mkey = (i, j) => i * 4096 + j;
+function meshIndex(geos) {
+  const tris = [], grid = new Map(), ground = new Set();
+  for (const g of geos) {
+    const p = g.attributes.position, ix = g.index;
+    for (let t = 0, n = ix ? ix.count : p.count; t < n; t += 3) {
+      const v = [0, 1, 2].map(k => { const i = ix ? ix.getX(t + k) : t + k; return [p.getX(i), p.getY(i), p.getZ(i)]; });
+      const xs = v.map(a => a[0]), zs = v.map(a => a[2]), id = tris.push(v) - 1;
+      const ux = v[1][0] - v[0][0], uz = v[1][2] - v[0][2], wx = v[2][0] - v[0][0], wz = v[2][2] - v[0][2], up = Math.abs(uz * wx - ux * wz) > .05;  // has real area seen from above
+      for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++) for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) {
+        const k = mkey(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(id); }
+      if (up) for (let i = Math.floor(Math.min(...xs) * 2); i <= Math.floor(Math.max(...xs) * 2); i++) for (let j = Math.floor(Math.min(...zs) * 2); j <= Math.floor(Math.max(...zs) * 2); j++) {
+        const x = (i + .5) / 2, z = (j + .5) / 2, s = v.map((a, k) => { const b = v[(k + 1) % 3]; return (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]); });
+        if (s.every(q => q >= -.05) || s.every(q => q <= .05)) ground.add(mkey(i, j)); }
+    }
+  }
+  return { tris, grid, ground, stamp: new Int32Array(tris.length), n: 0 };
+}
+function clipPoly(poly, axis, lim, sign) {  // keep the part where sign * (coordinate - lim) >= 0
+  const out = [];
+  for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], da = sign * (a[axis] - lim), db = sign * (b[axis] - lim);
+    if (da >= 0) out.push(a);
+    if (da * db < 0) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); } }
+  return out;
+}
+function meshTop(p, r, h) {  // highest point of any triangle inside the body box, or null
+  if (!MESH.ground.has(mkey(Math.floor(p.x * 2), Math.floor(p.z * 2)))) return 99;  // nothing to stand on: an edge or a hole counts as a wall
+  const y0 = p.y + .002, y1 = p.y + h, n = ++MESH.n; let top = null;
+  for (let i = Math.floor((p.x - r) / CELL); i <= Math.floor((p.x + r) / CELL); i++) for (let j = Math.floor((p.z - r) / CELL); j <= Math.floor((p.z + r) / CELL); j++)
+    for (const id of MESH.grid.get(mkey(i, j)) || []) {
+      if (MESH.stamp[id] === n) continue; MESH.stamp[id] = n;
+      let v = MESH.tris[id];
+      if (Math.max(v[0][1], v[1][1], v[2][1]) <= y0 || Math.min(v[0][1], v[1][1], v[2][1]) >= y1) continue;
+      v = clipPoly(v, 0, p.x - r, 1); if (v.length) v = clipPoly(v, 0, p.x + r, -1); if (v.length) v = clipPoly(v, 2, p.z - r, 1); if (v.length) v = clipPoly(v, 2, p.z + r, -1);
+      if (!v.length) continue;
+      let lo = 1e9, hi = -1e9; for (const a of v) { lo = Math.min(lo, a[1]); hi = Math.max(hi, a[1]); }
+      if (hi > y0 && lo < y1 && (top === null || hi > top)) top = hi;
+    }
+  return top;
+}
 // AABB collision for a cylinder approximated by a square footprint
 function hitBox(p, r, h) {
+  if (MESH) { const t = meshTop(p, r, h); if (t !== null) return { top: t }; }
   for (const b of boxes) if (p.x + r > b.x0 && p.x - r < b.x1 && p.z + r > b.z0 && p.z - r < b.z1 && p.y < b.top - .001 && p.y + h > 0) return b;
   return null;
 }
@@ -510,8 +554,8 @@ function move(o, dx, dz, r, h, dt) {  // o: {pos, vy, ground}
   }
   o.vy -= 20 * dt; o.pos.y += o.vy * dt;
   const b = hitBox(o.pos, r, h);
-  if (b) { if (o.vy <= 0) { o.pos.y = b.top; o.ground = true; } else o.pos.y -= o.vy * dt; o.vy = 0; }
-  else if (o.pos.y <= 0) { o.pos.y = 0; o.vy = 0; o.ground = true; } else o.ground = false;
+  if (b) { if (o.vy <= 0 && b.top - o.pos.y < .9) { o.pos.y = b.top; o.ground = true; } else o.pos.y -= o.vy * dt; o.vy = 0; }
+  else if (o.pos.y <= FLOOR_Y) { o.pos.y = FLOOR_Y; o.vy = 0; o.ground = true; } else o.ground = false;
 }
 
 // ---------- bots ----------
@@ -1058,33 +1102,27 @@ const PERKS = [
   ['widow', '거미줄', 4000, '닿은 좀비 무리를 거미줄로 묶음'], ['elem', '원소탄', 2000, '맞힐 때 가끔 화염·빙결·번개'], ['percep', '투시', 2000, '벽 너머 좀비가 보임'],
   ['melee', '주먹질', 2000, '근접 공격(V) 위력 5배'], ['wisp', '도깨비불', 4000, '따라다니는 불덩이가 좀비를 지짐']];
 const AMMO = [['fire', '화염'], ['ice', '빙결'], ['wire', '전류'], ['void', '암흑'], ['heal', '회복']];
-const WALL_GUNS = [['sg', 1500, 0, -19.6, 0], ['dmr', 1800, 19.6, 12, 1], ['ar', 1400, -19.6, -12, 1], ['lmg', 3500, -59.6, 0, 1], ['sr', 2500, 40, -59.6, 0]];  // gun, price, x, z, wall runs along z
-const DOORS = [[0, -20, 0, 750], [0, 20, 0, 1000], [-20, 0, 1, 750], [20, 0, 1, 1000], [-40, -20, 0, 1250], [-20, -40, 1, 1250], [40, -20, 0, 1250], [20, -40, 1, 1250],
-  [-40, 20, 0, 1500], [-20, 40, 1, 1500], [40, 20, 0, 1500], [20, 40, 1, 1500]];  // x, z, wall runs along z, price
-const SPOTS = [  // kind, x, z, extra
-  ['perk', -14, 18.8, 'quick'], ['exfil', 15, 18.8], ['perk', -10, -58.8, 'jug'], ['power', 0, -58.8], ['perk', 10, -58.8, 'speed'], ['perk', -18.8, -36, 'tap'], ['perk', 18.8, -36, 'stamin'],
-  ['pack', 0, 58.8], ['perk', -12, 58.8, 'phd'], ['perk', 12, 58.8, 'dead'], ['perk', -18.8, 32, 'mule'], ['box', 54, 0], ['perk', 58.8, -14, 'tomb'], ['perk', 58.8, 14, 'who'],
-  ['armor', -54, 14], ['ammo', -54, -14], ['perk', -34, 18.8, 'cherry'], ['perk', -58.8, -58.8, 'vulture'], ['perk', -28, -58.8, 'widow'], ['perk', 58.8, -58.8, 'elem'], ['perk', 28, -58.8, 'percep'],
-  ['perk', -58.8, 58.8, 'melee'], ['perk', 58.8, 58.8, 'wisp']];
-MAPS.zombie = { name: '폐기 연구소', half: 60, sky: 0x1b2430, fog: [16, 75], sun: .45, hemi: .7, noBots: true, build() {
-  floorOf(124, (x, w, h) => { x.fillStyle = '#4b4f4a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#3a3d39'; x.lineWidth = 3; x.strokeRect(0, 0, w, h); grime(x, w, h, 600, .2); }, 40);
-  walls(60, 60, 5, mats.brick);
-  for (const at of [-20, 20]) for (const mid of [-40, 0, 40]) for (const k of [-1, 1]) {  // 4.5 m walls (too high to climb) with a 5 m doorway in every room side
-    addBox(at, mid + k * 11.25, 1, 17.5, 4.5, mats.wall); addBox(mid + k * 11.25, at, 17.5, 1, 4.5, mats.wall); }
-  // cover and parkour pieces, the same every game: seeded, and kept clear of doorways, machines, wall guns and the start
-  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const clear = [...SPOTS.map(a => [a[1], a[2]]), ...DOORS.map(a => [a[0], a[1]]), ...WALL_GUNS.map(a => [a[2], a[3]]), [0, 2]], placed = [];
-  const KIND = [[6, 2.4, 2.6, 'cont'], [2, 2, 1.2, mats.crate], [5, .8, 1.05, mats.con], [4, 4, 2.4, mats.steel], [1.2, 1.2, 4.5, mats.con], [3, 1, 1, mats.wood]];
-  for (const rx of [-40, 0, 40]) for (const rz of [-40, 0, 40]) for (let n = 0, tries = 0; n < 11 && tries < 120; tries++) {
-    const [a, b, h, m] = KIND[rnd() * KIND.length | 0], turn = rnd() < .5, w = turn ? b : a, d = turn ? a : b, x = rx + (rnd() - .5) * 32, z = rz + (rnd() - .5) * 32, R = Math.max(w, d) / 2;
-    if (clear.some(c => Math.hypot(c[0] - x, c[1] - z) < R + 3.5) || placed.some(c => Math.hypot(c[0] - x, c[1] - z) < R + c[2] + 1.6)) continue;
-    placed.push([x, z, R]); n++;
-    if (m === 'cont') cont(x, z, !turn, 1, [0xa8402e, 0x2f5f8f, 0x3e6e45, 0x7a5a3e][rnd() * 4 | 0]); else addBox(x, z, w, d, h, m);
-  }
-  [-40, 0, 40].forEach(x => [-40, 0, 40].forEach(z => lamp(x, 5, z, 1.4)));
-  spawns = [[0, 2]];
+// map: "Slum Area Village Lowpoly" by 00amza (https://sketchfab.com/00amza), CC BY 4.0; meshes merged per material, textures recompressed
+let slum = null, slumLoading = false;
+function loadSlum() {
+  if (slum || slumLoading) return; slumLoading = true;
+  new THREE.GLTFLoader().load('slum.glb', g => {
+    const meshes = []; g.scene.updateMatrixWorld(true);
+    g.scene.traverse(o => { if (!o.isMesh) return; o.geometry.applyMatrix4(o.matrixWorld); const mt = o.material; if (mt.map) { mt.map.encoding = THREE.LinearEncoding; mt.map.anisotropy = 4; } mt.metalness = 0; mt.roughness = .95;
+      const m = new THREE.Mesh(o.geometry, mt); m.castShadow = m.receiveShadow = true; m.name = mt.name; meshes.push(m); });
+    slum = { meshes, index: meshIndex(meshes.filter(m => !/strapce|water_shadow|plachta/.test(m.name)).map(m => m.geometry)) };  // wires and cloth are not solid
+    slumLoading = false; if (S.map === 'zombie') changeMap('zombie');
+  }, undefined, () => { slumLoading = false; toast('맵 파일을 불러오지 못했습니다'); toastT = 6; });
+}
+MAPS.zombie = { name: '빈민촌', half: 52, sky: 0x2c333d, fog: [18, 80], sun: .85, hemi: .85, noBots: true, build() {
+  spawns = [[0, 0]];
+  if (!slum) { loadSlum(); floorOf(20, (x, w, h) => { x.fillStyle = '#333'; x.fillRect(0, 0, w, h); }, 1); return; }
+  MESH = slum.index; FLOOR_Y = -8;
+  for (const m of slum.meshes) { MAP.add(m); solids.push(m); }
 } };
 
+const SPOTS = [['perk', 'quick'], ['wall', ['sg', 1500]], ['exfil'], ['perk', 'jug'], ['wall', ['ar', 1400]], ['perk', 'speed'], ['armor'], ['perk', 'tap'], ['perk', 'stamin'], ['box'], ['wall', ['dmr', 1800]], ['perk', 'phd'],
+  ['power'], ['perk', 'dead'], ['ammo'], ['perk', 'mule'], ['perk', 'cherry'], ['wall', ['lmg', 3500]], ['perk', 'tomb'], ['perk', 'who'], ['perk', 'vulture'], ['perk', 'widow'], ['wall', ['sr', 2500]], ['perk', 'elem'], ['perk', 'percep'], ['perk', 'melee'], ['perk', 'wisp'], ['pack']];
 const zmat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .85 });
 const ZGEO = { leg: new THREE.BoxGeometry(.22, .8, .24), torso: new THREE.BoxGeometry(.62, .72, .34), head: new THREE.BoxGeometry(.36, .38, .36), arm: new THREE.BoxGeometry(.13, .13, .7), eye: new THREE.BoxGeometry(.07, .05, .02) };
 const zEye = new THREE.MeshBasicMaterial({ color: 0xff3a1a }), zPants = zmat(0x2c3033);
@@ -1106,62 +1144,95 @@ function sign(text, color = '#fff') {
   const t = canvasTex(256, 64, (x, w, h) => { x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 0, w, h); x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.fillStyle = color; x.fillText(text, w / 2, 42); });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true })); s.scale.set(1.5, .38, 1); return s;
 }
-function station(kind, x, z, extra) {
+function station(kind, x, y, z, extra) {
   const info = kind === 'perk' ? PERKS.find(p => p[0] === extra) : null;
-  const COL = { perk: new THREE.Color().setHSL(PERKS.indexOf(info) / PERKS.length, .75, .5).getHex(), power: 0xe8b021, pack: 0x9a4dff, box: 0x2aa6c9, armor: 0x7a8a99, ammo: 0xff6a13, exfil: 0x3ecf6a };
+  const COL = { perk: new THREE.Color().setHSL(PERKS.indexOf(info) / PERKS.length, .75, .5).getHex(), power: 0xe8b021, pack: 0x9a4dff, box: 0x2aa6c9, armor: 0x7a8a99, ammo: 0xff6a13, exfil: 0x3ecf6a }[kind];
   const label = info ? info[1] : { power: '전원', pack: '과부하 장치', box: '랜덤 상자', armor: '방어구', ammo: '탄환 개조', exfil: '탈출 무전기' }[kind];
-  const m = new THREE.Mesh(new THREE.BoxGeometry(.9, kind === 'box' ? .7 : 1.7, .7), new THREE.MeshStandardMaterial({ color: COL[kind], roughness: .5, emissive: COL[kind], emissiveIntensity: .25 }));
-  m.position.set(x, kind === 'box' ? .35 : .85, z); zWorld.add(m);
-  const s = sign(label); s.position.set(x, 2.15, z); zWorld.add(s);
-  if (kind === 'power' || kind === 'pack') { s.material.depthTest = false; s.material.sizeAttenuation = false; s.scale.set(.13, .033, 1); s.position.y = 3.4; }
-  Z.spots.push({ kind, x, z, extra });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(.6, kind === 'box' ? .55 : 1.3, .5), new THREE.MeshStandardMaterial({ color: COL, roughness: .5, emissive: COL, emissiveIntensity: .3 }));
+  m.position.set(x, y + (kind === 'box' ? .28 : .65), z); zWorld.add(m);
+  const s = sign(label); s.position.set(x, y + 1.75, z); zWorld.add(s);
+  if (kind === 'power' || kind === 'pack') { s.material.depthTest = false; s.material.sizeAttenuation = false; s.scale.set(.13, .033, 1); s.position.y = y + 3; }
+  Z.spots.push({ kind, x, y, z, extra });
 }
+// walkable cells on a 1 m grid, explored from the start with the game's own collision: edges allow stairs, climbing 1.3 m and dropping 3 m
+const ZN = 108, ZH = ZN / 2 - .5, zCell = v => Math.max(0, Math.min(ZN - 1, Math.floor(v + ZN / 2))), zIdx = (x, z) => zCell(x) * ZN + zCell(z);
+function stepTo(x, z, y) {  // where a body standing at height y ends up at (x, z), or null
+  const free = h => !hitBox({ x, y: h, z }, .25, 1.4);
+  let b = hitBox({ x, y: y + .05, z }, .25, 1.4);
+  if (b) return b.top - y <= 1.3 && free(b.top + .02) ? b.top : null;
+  for (let h = y - .25; h > y - 3.2; h -= .25) { b = hitBox({ x, y: h, z }, .25, .3); if (b) return b.top <= y + .1 && free(b.top + .02) ? b.top : null; }
+  return null;
+}
+function explore(x0, z0, y0) {
+  const H = new Float32Array(ZN * ZN).fill(NaN), adj = Array.from({ length: ZN * ZN }, () => []), rev = Array.from({ length: ZN * ZN }, () => []);
+  const start = zIdx(x0, z0); H[start] = y0; const q = [start];
+  for (let h = 0; h < q.length; h++) { const c = q[h], i = c / ZN | 0, j = c % ZN, x = i - ZH, z = j - ZH;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, n = u * ZN + v; if (u < 0 || v < 0 || u >= ZN || v >= ZN) continue;
+      const mid = stepTo(x + a / 2, z + b / 2, H[c]); if (mid === null) continue; const y = stepTo(x + a, z + b, mid); if (y === null) continue;
+      if (Number.isNaN(H[n])) { H[n] = y; q.push(n); } else if (Math.abs(H[n] - y) > .6) continue;
+      adj[c].push(n); rev[n].push(c); } }
+  return { H, adj, rev, cells: q, start };
+}
+let slumNav = null;
+function navigation() {  // the start is whichever central spot reaches the most of the village
+  if (slumNav) return slumNav;
+  let best = null;
+  for (const [x, z] of [[0, 0], [-12, 0], [12, 0], [0, 12], [0, -12], [-20, -8], [14, 18], [-8, 22], [20, -16], [0, 30], [0, -30]]) {
+    let y = null; for (const from of [.6, -.6, 1.6]) { y = stepTo(x, z, from); if (y !== null) break; }
+    if (y === null) continue; const g = explore(x, z, y); if (!best || g.cells.length > best.cells.length) best = g;
+    if (g.cells.length > 2500) break;
+  }
+  return slumNav = best;
+}
+function flowFrom(g, c) {  // steps to cell c from everywhere that can walk there
+  const D = new Int16Array(ZN * ZN).fill(-1); D[c] = 0; const q = [c];
+  for (let h = 0; h < q.length; h++) for (const n of g.rev[q[h]]) if (D[n] < 0) { D[n] = D[q[h]] + 1; q.push(n); }
+  return { D, q };
+}
+function nearCell(p) {  // the graph cell under (or nearest to) a position: players can be on crates and roofs
+  const H = Z.height, i0 = zCell(p.x), j0 = zCell(p.z); let best = -1, bd = 1e9;
+  for (let r = 0; r <= 6 && best < 0; r++) for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) { const c = i * ZN + j; if (i < 0 || j < 0 || i >= ZN || j >= ZN || Number.isNaN(H[c])) continue;
+    const d = Math.hypot(i - i0, j - j0) + Math.abs(H[c] - p.y) * .7; if (d < bd) { bd = d; best = c; } }
+  return best < 0 ? Z.nav.start : best;
+}
+function zFlow(to) { const f = flowFrom(Z.nav, nearCell(to)); Z.dist = f.D; Z.reach = f.q; }
+const cellPos = c => new V3((c / ZN | 0) - ZH, Z.height[c], (c % ZN) - ZH);
 function zBuild() {
   zWorld.clear(); Z.spots = [];
-  for (const [kind, x, z, extra] of SPOTS) station(kind, x, z, extra);
-  for (const [gun, price, x, z, alongZ] of WALL_GUNS) {
-    const g = makeGun(gun, true, true); g.position.set(x, 1.5, z); g.rotation.y = alongZ ? 0 : Math.PI / 2; g.scale.setScalar(1.5); g.userData.flash.visible = false; zWorld.add(g);
-    const s = sign(`${W[gun].name} ${price}원`, '#ffd27a'); s.position.set(x, 2.1, z); zWorld.add(s); Z.spots.push({ kind: 'wall', x, z, extra: gun, price });
+  const g = Z.nav, H = g.H, from = flowFrom({ rev: g.adj }, g.start).D;  // steps from the start
+  // open, level cells that can also walk back to the start; spread the stations as far apart as possible
+  const home = flowFrom(g, g.start).D, open = g.cells.filter(c => home[c] >= 0 && [1, -1, ZN, -ZN].every(o => Math.abs(H[c + o] - H[c]) < .3));
+  const picks = [g.start], gap = open.map(() => 1e9);
+  while (picks.length < SPOTS.length + 1 && picks.length < open.length) {
+    const last = picks[picks.length - 1], lx = last / ZN | 0, lz = last % ZN; let bi = 0;
+    open.forEach((c, i) => { gap[i] = Math.min(gap[i], Math.hypot((c / ZN | 0) - lx, (c % ZN) - lz)); if (gap[i] > gap[bi]) bi = i; });
+    picks.push(open[bi]);
   }
-  for (const [x, z, alongZ, price] of DOORS) {
-    const w = alongZ ? 1 : 5, d = alongZ ? 5 : 1, door = addBox(x, z, w, d, 4.5, new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: .8 }));
-    const s = sign(`문 ${price}원`, '#ffd27a'); s.position.set(x, 2, z); s.material.depthTest = false; s.visible = false; zWorld.add(s);
-    Z.spots.push({ kind: 'door', x, z, price, door, box: boxes[boxes.length - 1], sign: s });
-  }
-}
-function openDoor(s) {
-  MAP.remove(s.door); zWorld.remove(s.sign); solids.splice(solids.indexOf(s.door), 1); boxes.splice(boxes.indexOf(s.box), 1); Z.spots.splice(Z.spots.indexOf(s), 1); Z.pathT = 0; Z.height = null;
-}
-// flow field on a 1 m grid: steps to the player from every cell, using the same climb limit as the player. Doors and walls block it.
-const ZN = 120, ZH = ZN / 2 - .5, zCell = v => Math.max(0, Math.min(ZN - 1, Math.floor(v + ZN / 2))), zIdx = (x, z) => zCell(x) * ZN + zCell(z);
-function zFlow(to) {
-  if (!Z.height) {
-    Z.height = new Float32Array(ZN * ZN);
-    for (let i = 0; i < ZN; i++) for (let j = 0; j < ZN; j++) { const b = hitBox({ x: i - ZH, y: 0, z: j - ZH }, .3, 1); Z.height[i * ZN + j] = b ? b.top : 0; }
-  }
-  const H = Z.height, D = Z.dist || (Z.dist = new Int16Array(ZN * ZN));
-  D.fill(-1); const start = zIdx(to.x, to.z); D[start] = 0; const q = [start];
-  for (let h = 0; h < q.length; h++) { const c = q[h], i = c / ZN | 0, j = c % ZN;
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, n = u * ZN + v; if (u < 0 || v < 0 || u >= ZN || v >= ZN || D[n] >= 0 || H[c] - H[n] > 2.7 || H[n] > 3) continue; D[n] = D[c] + 1; q.push(n); } }
-  Z.reach = q;
+  picks.shift(); picks.sort((a, b) => from[a] - from[b]);  // cheap things near the start, the overload machine farthest
+  picks.forEach((c, n) => { const [kind, extra] = SPOTS[n], q = cellPos(c);
+    if (kind !== 'wall') { station(kind, q.x, q.y, q.z, extra); return; }
+    const [gun, price] = extra, m = makeGun(gun, true, true); m.position.set(q.x, q.y + 1.1, q.z); m.userData.flash.visible = false; zWorld.add(m);
+    const s = sign(`${W[gun].name} ${price}원`, '#ffd27a'); s.position.set(q.x, q.y + 1.7, q.z); zWorld.add(s); Z.spots.push({ kind: 'wall', x: q.x, y: q.y, z: q.z, extra: gun, price });
+  });
 }
 function zSpawn(type) {
-  const far = Z.reach.filter(c => Z.dist[c] >= 14 && Z.dist[c] <= 40 && Z.height[c] === 0), pick = far.length ? far : Z.reach.filter(c => Z.dist[c] >= 5);
+  const far = Z.reach.filter(c => Z.dist[c] >= 14 && Z.dist[c] <= 40 && true), pick = far.length ? far : Z.reach.filter(c => Z.dist[c] >= 5);
   if (!pick.length) return false;
   const c = pick[Math.random() * pick.length | 0], z = zPool.find(o => o.dead && !o.g.visible) || (zPool.length < 30 ? makeZombie() : null); if (!z) return false;
   const r = Z.round, runner = r >= 4 && Math.random() < Math.min(.7, (r - 3) * .1);
   const hp = (100 + 55 * (Math.min(r, 10) - 1)) * Math.pow(1.09, Math.max(0, r - 10));
   const K = { walker: [1, runner ? 4.6 : 2.4, 30, 1, 0x55684a], brute: [8, 2.8, 55, 1.35, 0x7a3b32], bomber: [1.5, 3.2, 60, 1.05, 0xb5a02a], boss: [30, 2.6, 70, 1.8, 0x4a2f6a] }[type];
   Object.assign(z, { type, hp: hp * K[0], speed: K[1], dmg: K[2], dead: false, rise: .9, cd: 1, burn: 0, slow: 0, vy: 0, flash: 0 });
-  z.pos.set((c / ZN | 0) - ZH, -1.6, (c % ZN) - ZH); z.g.scale.setScalar(K[3]); z.g.rotation.set(0, 0, 0); z.body.color.setHex(K[4]); z.g.visible = true; return true;
+  z.base = Z.height[c]; z.pos.set((c / ZN | 0) - ZH, z.base - 1.6, (c % ZN) - ZH); z.g.scale.setScalar(K[3]); z.g.rotation.set(0, 0, 0); z.body.color.setHex(K[4]); z.g.visible = true; return true;
 }
 const alive = () => zPool.filter(z => !z.dead);
 function zBanner(t, s = 3) { $('zbanner').textContent = t; $('zbanner').style.opacity = 1; Z.bannerT = s; }
 function zEarn(n) { Z.money += n * (Z.double > 0 ? 2 : 1); }
 function zStart() {
+  if (!slum) { toast('맵 불러오는 중'); toastT = 4; return; }
   Object.assign(Z, { on: true, round: 0, money: 500, kills: 0, toSpawn: 0, wait: 4, spawnT: 0, perks: new Set(), tier: {}, ammo: {}, armor: 0, power: false, insta: 0, double: 0, sale: 0, drops: [], panel: null, over: false,
-    pathT: 0, exfil: 0, decoy: null, alt: null, bannerT: 0, shockT: 0, wispT: 0, invuln: 0, wasDive: false, wasReload: false, height: null, dist: null, reach: [], time: 0 });
-  Z.saved = S.primary; zBuild(); applyMods(); S.primary = 'ar'; P.slot = 1; refill(); equip(); P.hp = 100;
+    pathT: 0, nav: null, exfil: 0, decoy: null, alt: null, bannerT: 0, shockT: 0, wispT: 0, invuln: 0, wasDive: false, wasReload: false, height: null, dist: null, reach: [], time: 0 });
+  Z.saved = S.primary; Z.nav = navigation(); Z.height = Z.nav.H; spawnAt(Z.nav.start); zBuild(); applyMods(); S.primary = 'ar'; P.slot = 1; refill(); equip(); P.hp = 100;
   document.body.classList.add('zm'); zBanner('F: 구매·상호작용 · V: 근접 공격', 4);
 }
 function zStop() {
@@ -1204,7 +1275,7 @@ function zBlast(at, radius, d, color, from) {
 const DROPS = { ammo: ['탄약 충전', 0xe8e8e8], insta: ['즉사', 0xff4040], double: ['점수 2배', 0xffd24a], nuke: ['전멸 폭탄', 0x7dff4a], armor: ['방어구 충전', 0x6ab0ff], sale: ['상자 할인', 0xff6ad8] };
 function zDrop(at, kind) {
   const ids = Object.keys(DROPS); kind = kind || ids[Math.random() * ids.length | 0];
-  const m = new THREE.Mesh(new THREE.BoxGeometry(.35, .35, .35), new THREE.MeshBasicMaterial({ color: DROPS[kind][1], depthTest: !has('vulture'), transparent: true })); m.position.set(at.x, Math.max(0, at.y) + .8, at.z); zWorld.add(m);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(.35, .35, .35), new THREE.MeshBasicMaterial({ color: DROPS[kind][1], depthTest: !has('vulture'), transparent: true })); m.position.set(at.x, at.y + .8, at.z); zWorld.add(m);
   Z.drops.push({ m, kind, t: 25 });
 }
 function zTake(kind) {
@@ -1220,13 +1291,14 @@ function zHurt(d, explosive) {
   if (!way) { Z.over = true; P.hp = 0; $('dead').style.display = 'grid'; P.dead = 1e9; zBanner(`게임 오버 · ${Z.round}라운드 · 처치 ${Z.kills} · F로 다시 시작`, 1e9); return; }
   const keep = Z.perks.has('tomb'); Z.perks.delete(way);
   if (way === 'who') {
-    const spot = Z.reach.filter(c => Z.dist[c] > 12 && Z.height[c] === 0), c = spot[Math.random() * spot.length | 0];
+    const spot = Z.reach.filter(c => Z.dist[c] > 12), c = spot[Math.random() * spot.length | 0];
     Z.decoy = { pos: P.pos.clone(), t: 8 }; Z.decoyMesh = new THREE.Mesh(new THREE.BoxGeometry(.6, 1.7, .4), new THREE.MeshBasicMaterial({ color: 0x6fe6c8, transparent: true, opacity: .6 })); Z.decoyMesh.position.copy(P.pos).y += .85; scene.add(Z.decoyMesh);
-    if (c !== undefined) P.pos.set((c / ZN | 0) - ZH, 0, (c % ZN) - ZH);
-  } else if (way === 'tomb') P.pos.set(0, 0, 2);
+    if (c !== undefined) spawnAt(c);
+  } else if (way === 'tomb') spawnAt(Z.nav.start);
   if (!keep && way !== 'tomb') { Z.perks.clear(); Z.alt = null; }
   P.hp = maxHp(); Z.invuln = 3; zBanner('다시 일어섰습니다', 2);
 }
+function spawnAt(c) { const q = cellPos(c); P.pos.copy(q).y += .05; P.vel.set(0, 0, 0); P.vy = 0; }
 // ---------- buying ----------
 function zPay(n) { if (Z.money < n) { toast(`돈 부족 · ${n}원 필요`); return false; } Z.money -= n; snd('reload'); return true; }
 function zGive(gun) {
@@ -1236,11 +1308,10 @@ function zGive(gun) {
 const curGun = () => P.slot === 0 ? S.primary : P.slot === 1 ? 'pistol' : null;
 function zNear() {
   let best = null, bd = 2.4;
-  for (const s of Z.spots) { const d = Math.hypot(s.x - P.pos.x, s.z - P.pos.z), reach = s.kind === 'door' ? 3 : bd; if (d < reach && d < (best ? bd : reach)) { best = s; bd = d; } }
+  for (const s of Z.spots) { const d = Math.hypot(s.x - P.pos.x, s.z - P.pos.z); if (d < bd && Math.abs(s.y - P.pos.y) < 1.6) { best = s; bd = d; } }
   return best;
 }
 function zLabel(s) {
-  if (s.kind === 'door') return `F · 문 열기 ${s.price}원`;
   if (s.kind === 'power') return Z.power ? '전원이 켜져 있습니다' : 'F · 전원 켜기';
   if (s.kind === 'perk') { const p = PERKS.find(q => q[0] === s.extra); return Z.perks.has(s.extra) ? `${p[1]} 보유 중` : !Z.power && s.extra !== 'quick' ? `${p[1]} · 전원이 필요합니다` : `F · ${p[1]} ${p[2]}원 — ${p[3]}`; }
   if (s.kind === 'pack') { const g = curGun(), t = tierOf(g); return !Z.power ? '과부하 장치 · 전원이 필요합니다' : !g ? '총을 들어야 합니다' : t >= 4 ? `${W[g].name} 4단계 (최대)` : `F · ${W[g].name} ${t + 1}단계 과부하 ${PACK_COST(t)}원`; }
@@ -1253,8 +1324,7 @@ function zLabel(s) {
 function zUse() {
   if (Z.over) { zStop(); changeMap('zombie'); $('dead').style.display = 'none'; P.dead = 0; return; }
   const s = zNear(); if (!s) return;
-  if (s.kind === 'door') { if (zPay(s.price)) openDoor(s); }
-  else if (s.kind === 'power') { if (!Z.power) { Z.power = true; snd('slide'); zBanner('전원이 켜졌습니다'); hemi.intensity *= 1.4; } }
+  if (s.kind === 'power') { if (!Z.power) { Z.power = true; snd('slide'); zBanner('전원이 켜졌습니다'); hemi.intensity *= 1.4; } }
   else if (s.kind === 'perk') { const p = PERKS.find(q => q[0] === s.extra); if (!Z.perks.has(p[0]) && (Z.power || p[0] === 'quick') && zPay(p[2])) { Z.perks.add(p[0]); if (p[0] === 'jug') P.hp = 250; zBanner(`${p[1]} — ${p[3]}`); } }
   else if (s.kind === 'pack') { const g = curGun(), t = tierOf(g); if (Z.power && g && t < 4 && zPay(PACK_COST(t))) { Z.tier[g] = t + 1; applyMods(); refill(); equip(); zBanner(`${W[g].name} ${t + 1}단계 · 위력 ×${PACK[t + 1]}`); } }
   else if (s.kind === 'wall') { const again = S.primary === s.extra && Z.owned; if (zPay(again ? s.price / 2 : s.price)) { if (again) { refill(); equip(); } else zGive(s.extra); } }
@@ -1272,7 +1342,7 @@ function zMelee() {
 }
 // ---------- per frame ----------
 function updateZombie(dt) {
-  if (!Z.on) return;
+  if (!Z.on || !Z.nav) return;
   Z.bannerT -= dt; if (Z.bannerT <= 0) $('zbanner').style.opacity = 0;
   for (const z of zPool) if (z.dead && z.g.visible) { z.g.rotation.x = Math.max(-Math.PI / 2, z.g.rotation.x - 6 * dt); if ((z.fall -= dt) <= 0) z.g.visible = false; }
   if (Z.over) { zHud(); return; }
@@ -1299,23 +1369,21 @@ function updateZombie(dt) {
     z.flash = Math.max(0, z.flash - dt); z.body.emissive.setHex(z.flash > 0 ? 0x992200 : z.burn > 0 ? 0x803000 : 0);
     z.mark.visible = has('percep');
     if (z.burn > 0) { z.burn -= dt; zDamage(z, z.burnDps * dt, false, 'ar', 'fx'); if (z.dead) continue; }
-    if (z.rise > 0) { z.rise -= dt; z.pos.y = -1.6 * Math.max(0, z.rise) / .9; continue; }
+    if (z.rise > 0) { z.rise -= dt; z.pos.y = z.base - 1.6 * Math.max(0, z.rise) / .9; continue; }
     z.slow = Math.max(0, z.slow - dt);
     const dx = goal.x - z.pos.x, dz = goal.z - z.pos.z, dist = Math.hypot(dx, dz);
     let tx = goal.x, tz = goal.z;
-    if (dist > 1.6) {  // walk to the neighbouring cell that is closer to the player
-      const c = zIdx(z.pos.x, z.pos.z), i = c / ZN | 0, j = c % ZN; let best = Z.dist[c] < 0 ? 1e9 : Z.dist[c];
-      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (i + a) * ZN + j + b; if (i + a >= 0 && i + a < ZN && j + b >= 0 && j + b < ZN && Z.dist[n] >= 0 && Z.dist[n] < best) { best = Z.dist[n]; tx = i + a - ZH; tz = j + b - ZH; } }
-    }
-    const vx = tx - z.pos.x, vz = tz - z.pos.z, l = Math.hypot(vx, vz) || 1, step = z.speed * (z.slow > 0 ? .35 : 1) * dt;
+    const c = nearCell(z.pos); let next = c;
+    for (const n of Z.nav.adj[c]) if (Z.dist[n] >= 0 && (Z.dist[next] < 0 || Z.dist[n] < Z.dist[next])) next = n;
+    if (dist > 1.4 || Math.abs(goal.y - z.pos.y) > 1) { tx = (next / ZN | 0) - ZH; tz = (next % ZN) - ZH; }  // walk the graph until right next to the player
+    const vx = tx - z.pos.x, vz = tz - z.pos.z, l = Math.hypot(vx, vz), step = z.speed * (z.slow > 0 ? .35 : 1) * dt;
     z.g.rotation.y = Math.atan2(dist < 3 ? dx : vx, dist < 3 ? dz : vz);
-    const floor = Z.height[zIdx(z.pos.x, z.pos.z)];
-    if (dist > .9) {
-      const nx = z.pos.x + vx / l * step, nz = z.pos.z + vz / l * step, h = Z.height[zIdx(nx, nz)];
-      if (h > z.pos.y + .5) z.pos.y = Math.min(h, z.pos.y + 3 * dt);  // clamber up before moving on
-      else { z.pos.x = nx; z.pos.z = nz; }
+    const want = Z.height[next];
+    if (want > z.pos.y + .6) z.pos.y = Math.min(want, z.pos.y + 3 * dt);  // clamber up before moving on
+    else {
+      if (dist > .9 && l > .01) { z.pos.x += vx / l * Math.min(step, l); z.pos.z += vz / l * Math.min(step, l); }
+      z.pos.y += clamp(want - z.pos.y, -8 * dt, 4 * dt);
     }
-    if (z.pos.y > floor && Z.height[zIdx(z.pos.x, z.pos.z)] < z.pos.y - .05) z.pos.y = Math.max(Z.height[zIdx(z.pos.x, z.pos.z)], z.pos.y - 8 * dt);
     z.cd -= dt;
     if (!Z.decoy && dist < 1.25 * z.g.scale.x && Math.abs(P.pos.y - z.pos.y) < 1.6) {
       if (has('widow') && !(z.slow > 0)) { for (const o of alive()) if (o.pos.distanceTo(P.pos) < 3.5) { o.slow = 4; o.body.color.setHex(0xdddddd); } }
@@ -1327,7 +1395,6 @@ function updateZombie(dt) {
   for (let i = Z.drops.length - 1; i >= 0; i--) { const d = Z.drops[i]; d.t -= dt; d.m.rotation.y += 2 * dt;
     const got = Math.hypot(d.m.position.x - P.pos.x, d.m.position.z - P.pos.z) < 1.1 && Math.abs(d.m.position.y - P.pos.y - .8) < 1.5;
     if (got) zTake(d.kind); if (got || d.t <= 0) { zWorld.remove(d.m); Z.drops.splice(i, 1); } }
-  for (const s of Z.spots) if (s.sign) s.sign.visible = Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 5;
   // perks that act on their own
   if (has('phd') && Z.wasDive && !P.dive) zBlast(P.pos, 5, 300 + 60 * Z.round, 0xff8a2a);
   Z.wasDive = P.dive;
@@ -1436,7 +1503,7 @@ function syncMenu() {
   document.querySelectorAll('input[name=adsm]').forEach(i => i.checked = i.value === S.ads);
   document.querySelectorAll('input[name=gfx]').forEach(i => i.checked = i.value === (hq() ? 'high' : 'low'));
   document.querySelectorAll('input[name=map]').forEach(i => i.checked = i.value === S.map); $('akp').checked = !!S.akp;
-  $('mapnote').textContent = { zombie: 'F: 구매·상호작용, V: 근접 공격. 전원은 북쪽 방, 과부하 장치는 남쪽 방. 전원과 과부하 장치 표지는 벽 너머로도 보입니다. 친구와 하는 방에서는 아직 못 합니다.', district: '서쪽은 원거리, 가운데는 중거리와 중앙 탑, 동쪽은 근거리 건물과 지붕길. 봇 10명.', yard: '좁은 컨테이너 사이 근접전. 2단으로 쌓인 컨테이너가 시야를 끊습니다.', depot: '어두운 실내. 높은 선반 줄 사이 골목과 하역장, 사무실.', range: '넓은 야외. 저격소총·DMR 연습용.', lab: '봇 없는 실험실. 10·20·30m 고정 표적으로 총을 시험합니다.' }[S.map];
+  $('mapnote').textContent = { zombie: 'F: 구매·상호작용, V: 근접 공격. 전원과 과부하 장치 표지는 벽 너머로도 보입니다. 맵: Slum Area Village Lowpoly © 00amza (sketchfab.com/00amza), CC BY 4.0. 친구와 하는 방에서는 아직 못 합니다.', district: '서쪽은 원거리, 가운데는 중거리와 중앙 탑, 동쪽은 근거리 건물과 지붕길. 봇 10명.', yard: '좁은 컨테이너 사이 근접전. 2단으로 쌓인 컨테이너가 시야를 끊습니다.', depot: '어두운 실내. 높은 선반 줄 사이 골목과 하역장, 사무실.', range: '넓은 야외. 저격소총·DMR 연습용.', lab: '봇 없는 실험실. 10·20·30m 고정 표적으로 총을 시험합니다.' }[S.map];
   $('ak').checked = S.akimbo; $('ak').disabled = S.primary !== 'sg'; $('akl').classList.toggle('off', S.primary !== 'sg');
   $('sens').value = S.sens; $('sv').textContent = (+S.sens).toFixed(1); renderStats();
 }
