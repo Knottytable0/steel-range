@@ -159,6 +159,7 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
 #zmoney{font-size:34px;color:#ffd27a}#zperks{color:#8fffd0}
 #zpanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:pre-line;background:rgba(10,12,15,.9);border:1px solid #ffffff55;border-radius:16px;padding:18px 28px;font-size:18px;line-height:1.8;display:none}
 #feed div.note{font-weight:400;background:#0006;padding:0 10px}
+#gsslots button:disabled { opacity: .35; cursor: default }
 </style></head><body>
 <canvas id="g"></canvas>
 <div class="hud" id="scope"></div>
@@ -607,10 +608,13 @@ const FIT = {
 };
 const BASE = Object.fromEntries(Object.keys(MODS).map(k => [k, { ...W[k] }]));
 if (!S.gm) S.gm = { ar: S.mods || {} };  // loadouts saved before every gun could be modded
-const modsOf = k => S.gm[k] || {};
+// AK parts that leave nothing to clamp onto: [part that blocks, its id, blocked slot, why]
+const BLOCKS = [['cover', 'ak104', 'optic', '민자 덮개에는 레일이 없어 조준경 장착 불가'], ['handguard', 'akm', 'grip', '목제 핸드가드에는 손잡이 장착 불가']];
+const blocked = (k, slot) => k === 'ak' && BLOCKS.find(b => b[2] === slot && (S.gm.ak || {})[b[0]] === b[1]);
+const modsOf = k => { const m = { ...S.gm[k] }; for (const b of BLOCKS) if (blocked(k, b[2])) delete m[b[2]]; return m; };
 const optOf = (k, [key, , list]) => list.find(o => o[0] === modsOf(k)[key]) || list[0];  // unknown saved ids fall back to stock
-// AK dust covers differ in height (measured rail tops): the sight's clamp drops 3 mm over the rail teeth, 1 mm on the plain cover
-const AK_SEAT = { ak15k: .0589, ak104: .0529 };
+// AK dust covers differ in height (measured rail tops): the sight's clamp drops 3 mm over the rail teeth
+const AK_SEAT = { ak15k: .0589 };
 const opticY = (k, o) => k !== 'ak' ? FIT[k].optic[0] : (AK_SEAT[modsOf(k).cover] || .0601) - (o === 'dot' ? .0025 : 0);  // the dot's lever hangs below its base
 const DOT_H = { dot: .0417, holo: .0468, pistol: .036 };  // reticle height above the rail, per sight model
 function applyMods() {
@@ -1975,8 +1979,8 @@ let gsGun = S.primary;  // which gun the gunsmith is showing
 function renderSmith() {
   const k = gsGun, base = { adsTime: 1, move: 1, ...BASE[k] }, w = W[k];
   $('gsguns').innerHTML = Object.keys(MODS).map(g => `<button data-gun="${g}" aria-pressed="${g === k}">${W[g].name}</button>`).join('');
-  $('gsslots').innerHTML = MODS[k].map(slot => { const [key, name, list] = slot, cur = optOf(k, slot);
-    return `<div class="gsslot"><b>${name}</b>${list.map(o => `<button data-slot="${key}" data-id="${o[0]}" aria-pressed="${o === cur}">${o[1]}</button>`).join('')}${cur[3] ? `<div class="pro">+ ${cur[3]}</div><div class="con">− ${cur[4]}</div>` : ''}</div>`; }).join('');
+  $('gsslots').innerHTML = MODS[k].map(slot => { const [key, name, list] = slot, cur = optOf(k, slot), why = blocked(k, key);
+    return `<div class="gsslot"><b>${name}</b>${list.map(o => `<button data-slot="${key}" data-id="${o[0]}" aria-pressed="${o === cur}"${why && o[0] ? ' disabled' : ''}>${o[1]}</button>`).join('')}${why ? `<div class="con">${why[3]}</div>` : ''}${cur[3] ? `<div class="pro">+ ${cur[3]}</div><div class="con">− ${cur[4]}</div>` : ''}</div>`; }).join('');
   // every bar is relative to the same gun unmodded (half full = stock)
   const rows = [['반동 제어', x => base.recoil / x.recoil], ['조준 속도', x => 1 / (x.adsTime || 1)], ['비조준 정확도', x => base.hip / x.hip], ['정조준 정확도', x => (base.ads + .1) / (x.ads + .1)],
     ['이동 속도', x => (x.move || 1) / base.move], ['장탄수', x => x.mag / base.mag], ['재장전 속도', x => base.reload / x.reload]];
