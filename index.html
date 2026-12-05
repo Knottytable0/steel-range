@@ -182,7 +182,7 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
 <main>
 <section class="tab" id="t-play" role="tabpanel">
 <h2>맵 선택</h2>
-<div class="pills cards" id="maps"><label><input type="radio" name="map" value="korea"><span><b>한국 골목</b><small>한옥 골목, 시장, 빌라 옥상, 편의점. 봇 8</small></span></label><label><input type="radio" name="map" value="zombie"><span><b>좀비: 빈민촌</b><small>혼자 하는 라운드 생존. 전원, 퍼크, 4단계 과부하, 탈출</small></span></label><label><input type="radio" name="map" value="district"><span><b>기동 훈련 지구</b><small>대형 3라인: 원거리·중거리·근거리, 벽타기와 지붕 점프</small></span></label><label><input type="radio" name="map" value="yard"><span><b>컨테이너 야드</b><small>좁은 컨테이너 사이 근접전</small></span></label><label><input type="radio" name="map" value="depot"><span><b>물류 창고</b><small>어두운 실내, 선반 골목</small></span></label><label><input type="radio" name="map" value="range"><span><b>훈련장</b><small>넓은 야외, 장거리 사격</small></span></label><label><input type="radio" name="map" value="lab"><span><b>실험실</b><small>봇 없음, 10·20·30m 표적</small></span></label></div>
+<div class="pills cards" id="maps"><label><input type="radio" name="map" value="korea"><span><b>한국 골목</b><small>개울, 팔각정 광장, 계단 언덕, 굽은 한옥길. 봇 8</small></span></label><label><input type="radio" name="map" value="zombie"><span><b>좀비: 빈민촌</b><small>혼자 하는 라운드 생존. 전원, 퍼크, 4단계 과부하, 탈출</small></span></label><label><input type="radio" name="map" value="district"><span><b>기동 훈련 지구</b><small>대형 3라인: 원거리·중거리·근거리, 벽타기와 지붕 점프</small></span></label><label><input type="radio" name="map" value="yard"><span><b>컨테이너 야드</b><small>좁은 컨테이너 사이 근접전</small></span></label><label><input type="radio" name="map" value="depot"><span><b>물류 창고</b><small>어두운 실내, 선반 골목</small></span></label><label><input type="radio" name="map" value="range"><span><b>훈련장</b><small>넓은 야외, 장거리 사격</small></span></label><label><input type="radio" name="map" value="lab"><span><b>실험실</b><small>봇 없음, 10·20·30m 표적</small></span></label></div>
 <p class="note" id="mapnote" hidden></p>
 <p class="note">혼자 하면 봇(6~10명)이 돌아다니며 반격합니다. 친구와 하려면 '친구 대전'에서 방을 만드세요.</p>
 <p class="note" id="touch" hidden>이 게임은 키보드와 마우스가 필요합니다.</p>
@@ -544,7 +544,11 @@ function meshTop(p, r, h) {  // highest point of any triangle inside the body bo
 // AABB collision for a cylinder approximated by a square footprint
 function hitBox(p, r, h) {
   if (MESH) { const t = meshTop(p, r, h); if (t !== null) return { top: t }; }
-  for (const b of boxes) if (p.x + r > b.x0 && p.x - r < b.x1 && p.z + r > b.z0 && p.z - r < b.z1 && p.y < b.top - .001 && p.y + h > 0) return b;
+  for (const b of boxes) {
+    if (p.y >= b.top - .001 || p.y + h <= 0) continue;
+    if (b.cos === undefined) { if (p.x + r > b.x0 && p.x - r < b.x1 && p.z + r > b.z0 && p.z - r < b.z1) return b; }
+    else { const dx = p.x - b.x, dz = p.z - b.z; if (Math.abs(dx * b.cos - dz * b.sin) < b.hw + r && Math.abs(dx * b.sin + dz * b.cos) < b.hd + r) return b; }  // turned box
+  }
   return null;
 }
 function move(o, dx, dz, r, h, dt) {  // o: {pos, vy, ground}
@@ -1127,10 +1131,11 @@ const ROOF = ["UriGwEjh2j/sUTg+KVx/wEjh2j/sUTg+KVx/wEjh2j/sUTi+UriGwEjh2j/sUTg+K
 const roofGeo = (() => { const bytes = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0)), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bytes(ROOF[0]).buffer), 3)); g.setAttribute('color', new THREE.BufferAttribute(bytes(ROOF[1]), 3, true)); g.computeVertexNormals(); return g; })();
 const flat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 });
-const kMats = { roof: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), plaster: flat(0xe6ddc8), timber: flat(0x5a3a24), stone: flat(0x8d8a80), tank: flat(0x2f8a54),
+const kMats = { water: new THREE.MeshStandardMaterial({ color: 0x3f7f96, roughness: .15, metalness: .3 }), leaf: new THREE.MeshStandardMaterial({ color: 0x4d7a3c, roughness: .95, flatShading: true }), giwaFlat: new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: .75, flatShading: true }),
+  roof: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), plaster: flat(0xe6ddc8), timber: flat(0x5a3a24), stone: flat(0x8d8a80), tank: flat(0x2f8a54),
   orange: flat(0xe06a1c), blue: flat(0x2a5fb0), white: flat(0xeeeeea), wire: new THREE.MeshBasicMaterial({ color: 0x15161a }) };
-function giwa(x, y, z, len, wid, alongZ) {  // bullets stop on it
-  const m = new THREE.Mesh(roofGeo, kMats.roof); m.position.set(x, y, z); m.scale.set(len / 8, wid / 5, wid / 5); if (alongZ) m.rotation.y = Math.PI / 2; m.castShadow = m.receiveShadow = true; MAP.add(m); solids.push(m);
+function giwa(x, y, z, len, wid, alongZ, deg = 0) {  // bullets stop on it
+  const m = new THREE.Mesh(roofGeo, kMats.roof); m.position.set(x, y, z); m.scale.set(len / 8, wid / 5, wid / 5); m.rotation.y = rad(alongZ ? 90 : deg); m.castShadow = m.receiveShadow = true; MAP.add(m); solids.push(m);
 }
 function hangul(text, x, y, z, w, ry, bg, fg = '#fff') {
   const t = canvasTex(512, 128, (c, W2, H) => { c.fillStyle = bg; c.fillRect(0, 0, W2, H); c.fillStyle = fg; c.font = 'bold 76px "Noto Sans KR",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W2 / 2, H / 2 + 4, W2 - 24); });
@@ -1147,47 +1152,82 @@ function mergeByMat(list) {
     geos.forEach(g => g.dispose()); const m = new THREE.Mesh(out, mt); m.castShadow = m.receiveShadow = true; MAP.add(m);
   }
 }
-MAPS.korea = { name: '한국 골목', half: 38, sky: 0xa9c4d8, fog: [55, 150], sun: 1.15, hemi: .8, bots: 8, build() {
-  floorOf(78, (x, w, h) => { x.fillStyle = '#6a6864'; x.fillRect(0, 0, w, h); x.strokeStyle = '#57554f'; x.lineWidth = 2; for (let i = 0; i <= w; i += 32) { x.strokeRect(i, 0, 32, h); x.strokeRect(0, i, w, 32); } grime(x, w, h, 500, .14); }, 20);
-  walls(38, 38, 5, kMats.stone);
-  for (const k of [-1, 1]) {
-    // hanok: plaster walls with timber posts under a giwa roof, low stone walls in front to climb or slide over
-    for (const [x, z] of [[-28, 9], [-28, 24]]) {
-      addBox(x, z * k, 6, 9, 3, kMats.plaster);
-      for (const dz of [-4.5, -1.5, 1.5, 4.5]) deco(x + 3.02, 1.5, z * k + dz, .12, 3, .22, kMats.timber);
-      deco(x + 3.03, 2.5, z * k, .1, .18, 9, kMats.timber); deco(x + 3.04, 1.05, z * k, .08, 2.1, 1.4, kMats.timber);
-      giwa(x, 3, z * k, 11, 8.4, true);
-    }
-    addBox(-20, 11 * k, .6, 8, 1.05, kMats.stone); addBox(-20, 25 * k, .6, 7, 1.8, kMats.stone); addBox(-34, 16.5 * k, 6, .6, 1.8, kMats.stone);
-    [[-22.5, 33], [-23.4, 33], [-22.9, 32.2]].forEach(([x, z]) => { const j = addBox(x, z * k, .8, .8, .9, kMats.timber); j.geometry = new THREE.CylinderGeometry(.3, .38, .9, 12); });  // jangdok jars
-    // villas: red brick, 2.4 m roofs to run along, a 4.8 m block behind, green water tanks, stair crates
-    addBox(24, 10 * k, 8, 9, 2.4, mats.brick); addBox(31.5, 10 * k, 7, 9, 4.8, mats.brick); addBox(26, 26 * k, 10, 7, 2.4, mats.brick);
-    addBox(19.2, 12 * k, 1.6, 2, 1.2, mats.crate); addBox(33, 8 * k, 1.8, 1.8, 6, kMats.tank); addBox(28, 27.5 * k, 1.6, 1.6, 3.7, kMats.tank);
-    for (const [x, z, y] of [[19.98, 8.5, 1.4], [20.98, 24.5, 1.4], [27.98, 8, 3.5], [27.98, 12, 3.5]]) deco(x, y, z * k, .05, .9, 1.4, kMats.blue);  // windows
-    // market: stall tables to slide over, striped awnings, a pojangmacha tent
-    for (const x of [-8, 8]) {
-      for (const z of [9, 17]) { addBox(x, z * k, 3.4, 1.1, 1, mats.wood); [-1.7, 1.7].forEach(dx => deco(x + dx, 1.25, z * k, .1, 2.5, .1, mats.steel));
-        for (let i = 0; i < 6; i++) deco(x - 1.5 + i * .6, 2.55, z * k, .6, .08, 2, i % 2 ? kMats.white : x < 0 ? kMats.orange : kMats.blue);
-        for (let i = 0; i < 5; i++) deco(x - 1.2 + i * .6, 1.12, z * k, .4, .24, .5, i % 2 ? kMats.orange : kMats.tank); }
-      hangul(x < 0 ? '떡볶이 · 순대' : '과일 · 채소', x, 2.2, k * 7.9, 3, k < 0 ? 0 : Math.PI, '#b8231c', '#fff3c4');
-    }
-    addBox(0, 23 * k, 5, .3, 2.2, kMats.orange); addBox(-2.5, 24.4 * k, .3, 2.6, 2.2, kMats.orange); deco(0, 2.35, 24.4 * k, 5.4, .15, 3.2, kMats.orange); addBox(.6, 24.4 * k, 2.6, .8, 1, mats.wood);
-    hangul('포장마차', 0, 1.6, k * 22.8, 3, k < 0 ? 0 : Math.PI, '#e06a1c');
-    // convenience store at each end
-    addBox(0, 34.5 * k, 12, 5, 3.4, kMats.white); deco(0, 1.2, k * 31.97, 8, 2.2, .06, kMats.blue); deco(0, 3.15, k * 31.96, 12, .22, .08, kMats.tank);
-    hangul('24시 편의점', 0, 2.75, k * 31.9, 6, k < 0 ? 0 : Math.PI, '#1f7a4a');
-    for (const [x, c] of [[-7, 0xd2202a], [7, 0x1d5fd0]]) { const v = vending(c); v.position.set(x, 0, 32.4 * k); v.rotation.y = k > 0 ? Math.PI : 0; MAP.add(v); boxes.push({ x0: x - .5, x1: x + .5, z0: 32.4 * k - .4, z1: 32.4 * k + .4, top: 2 }); }
-    // utility poles and wires
-    for (const x of [-14, 14]) { addBox(x, 20 * k, .35, .35, 7.5, mats.con); deco(x, 7.1, 20 * k, 1.8, .1, .1, kMats.timber); [-.7, 0, .7].forEach(dx => deco(x + dx, 7.2, 0, .02, .02, 40, kMats.wire)); }
-    addBox(15, 3 * k, 2, 4, 1.3, kMats.white); addBox(15, 2.6 * k, 1.8, 2, 2, kMats.blue);  // delivery truck
-    addBox(-14, 5 * k, 3, .8, 1.05, kMats.stone);
+// a box turned deg about Y, with matching collision
+function addRot(x, z, w, d, h, deg, m, solid = true) {
+  const o = addBox(x, z, w, d, h, m, false), a = rad(deg); o.rotation.y = a;
+  if (solid) { solids.push(o); boxes.push({ x, z, hw: w / 2, hd: d / 2, cos: Math.cos(a), sin: Math.sin(a), top: h }); }
+  return o;
+}
+// (lx, lz) in the frame of something standing at (x, z) turned deg
+const turned = (x, z, deg, lx, lz) => { const c = Math.cos(rad(deg)), s = Math.sin(rad(deg)); return [x + lx * c + lz * s, z - lx * s + lz * c]; };
+// a hill-side neighbourhood: crooked outline, stream, round plaza, terraces with stairs. No two sides alike.
+MAPS.korea = { name: '한국 골목', half: 45, sky: 0xa9c4d8, fog: [60, 190], sun: 1.15, hemi: .8, bots: 8, build() {
+  const deco = (x, y, z, w, h, d, m, deg = 0) => { const o = addRot(x, z, w, d, h, deg, m, false); o.position.y = y; decos.push(o); return o; }, decos = [];
+  const part = (geo, x, y, z, m, solid) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; MAP.add(o); if (solid) solids.push(o); return o; };
+  floorOf(100, (x, w, h) => { x.fillStyle = '#6a6864'; x.fillRect(0, 0, w, h); grime(x, w, h, 900, .16); }, 14);
+  // outline
+  const edge = [[-40, -18], [-30, -38], [-4, -44], [14, -32], [38, -36], [44, -10], [32, 6], [42, 30], [18, 43], [-8, 34], [-34, 41], [-44, 14]];
+  edge.forEach(([x0, z0], i) => { const [x1, z1] = edge[(i + 1) % edge.length], dx = x1 - x0, dz = z1 - z0; addRot((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(dx, dz) + .8, 1, 6, -Math.atan2(dz, dx) * 180 / Math.PI, kMats.stone); });
+  // stream winding across the middle, flat to walk through, with bridges and stepping stones
+  const stream = [[-43, 6], [-30, 1], [-18, -4], [-6, -5], [6, -1], [18, 0], [30, -6], [42, -9]];
+  stream.slice(1).forEach(([x1, z1], i) => { const [x0, z0] = stream[i], dx = x1 - x0, dz = z1 - z0, a = -Math.atan2(dz, dx) * 180 / Math.PI, L = Math.hypot(dx, dz), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    deco(cx, .012 + i * .001, cz, L + 1, .02, 4.2, kMats.water, a);
+    for (const s of [-1, 1]) { const [bx, bz] = turned(cx, cz, a, s * L * .22, s * 2.4); addRot(bx, bz, L * .45, .5, .7, a, kMats.stone); } });  // broken banks: cover, gaps to cross
+  for (const [x, z, a] of [[-12, -5, 0], [24, -3, 20]]) { deco(x, .06, z, 3, .1, 6.4, mats.wood, a); for (const s of [-1.45, 1.45]) { const [px, pz] = turned(x, z, a, s, 0); addRot(px, pz, .12, 6, 1.05, a, kMats.timber); } }
+  for (let i = 0; i < 5; i++) part(new THREE.CylinderGeometry(.42, .5, .2, 7), 7 + (i % 2) * .5, .1, -3.2 + i * 1.15, kMats.stone);
+  // round plaza: octagonal pavilion and an old zelkova ringed by a low stone bench
+  for (const a of [0, 45]) addRot(-3, 13, 5.2, 5.2, .9, a, mats.wood);
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; addBox(-3 + Math.cos(a) * 2.6, 13 + Math.sin(a) * 2.6, .24, .24, 3.5, kMats.timber); }
+  part(new THREE.ConeGeometry(4.4, 1.9, 8), -3, 4.4, 13, kMats.giwaFlat, true).rotation.y = Math.PI / 8; part(new THREE.SphereGeometry(.3, 8, 6), -3, 5.45, 13, kMats.giwaFlat);
+  part(new THREE.CylinderGeometry(.55, .85, 4, 9), 11, 2, 16, kMats.timber, true); boxes.push({ x: 11, z: 16, hw: .6, hd: .6, cos: 1, sin: 0, top: 4 });
+  for (const [dx, y, dz, s] of [[0, 5.6, 0, 3], [2, 4.8, 1, 1.9], [-1.8, 4.9, -1.2, 2.1], [.4, 6.8, -.6, 1.8]]) part(new THREE.IcosahedronGeometry(s, 0), 11 + dx, y, 16 + dz, kMats.leaf, true);
+  for (let i = 0; i < 8; i++) if (i % 4 !== 1) { const a = i * 45; const [bx, bz] = turned(11, 16, a, 0, 3.4); addRot(bx, bz, 2.1, .6, .55, a, kMats.stone); }
+  // hill in the north: two terraces with stairs, a hanok on the lower one
+  const flight = (x, z, a, w, base, top) => { const n = Math.round((top - base) / .4); for (let i = 0; i < n; i++) { const [sx, sz] = turned(x, z, a, 0, (n - 1 - i) * .7); addRot(sx, sz, w, .72, base + .4 * (i + 1), a, mats.con); } };
+  addRot(-17, -27, 22, 13, 2.4, 14, kMats.stone); { const [x, z] = turned(-17, -27, 14, 5, 6.85); flight(x, z, 14, 3.6, 0, 2.4); }
+  { const [x, z] = turned(-17, -27, 14, -11.35, 2); flight(x, z, -76, 3, 0, 2.4); }
+  { const [x, z] = turned(-17, -27, 14, -5, -2); addRot(x, z, 9, 7, 4.8, 14, kMats.stone); const [fx, fz] = turned(x, z, 14, 4.85, 0); flight(fx, fz, 104, 2.4, 2.4, 4.8); }
+  { const [x, z] = turned(-17, -27, 14, 7.8, -2); addRot(x, z, 6, 5, 5.2, 14, kMats.plaster); giwa(x, 5.2, z, 7.4, 6.6, false, 14); }
+  // hanok lane: houses follow a bending alley in the west
+  for (const [x, z, a, w] of [[-34, -9, 62, 8], [-33, 13, 96, 9], [-30, 27, 128, 8], [-19, 24, -50, 7], [-22, 9, -78, 6]]) {
+    addRot(x, z, w, 5, 3, a, kMats.plaster); giwa(x, 3, z, w + 1.8, 6.8, false, a);
+    for (const lx of [-w / 2, -w / 6, w / 6, w / 2]) { const [px, pz] = turned(x, z, a, lx, 2.52); deco(px, 1.5, pz, .22, 3, .12, kMats.timber, a); }
+    const [dx, dz] = turned(x, z, a, 0, 2.53); deco(dx, 1.05, dz, 1.3, 2.1, .08, kMats.timber, a);
   }
-  // centre: pavilion (jeongja) with a raised floor and a giwa roof
-  addBox(0, 0, 6, 6, .9, mats.wood);
-  for (const x of [-2.7, 2.7]) for (const z of [-2.7, 2.7]) addBox(x, z, .35, .35, 3.7, kMats.timber);
-  giwa(0, 3.7, 0, 8, 8, false); hangul('정 자', 0, 3.4, 2.9, 1.8, 0, '#2b1c10', '#f0e2b8'); hangul('정 자', 0, 3.4, -2.9, 1.8, Math.PI, '#2b1c10', '#f0e2b8');
-  mergeByMat(decos.splice(0));
-  spawns = [-1, 1].flatMap(k => [[-35, 35], [-20, 34], [-11, 35], [11, 35], [20, 34], [35, 34], [-35, 2], [35, 20]].map(([x, z]) => [x, z * k]));
+  for (const [x, z, a, w, h] of [[-27, -6, 40, 6, 1.05], [-26, 19, 105, 7, 1.8], [-14, 28, 20, 5, 1.05], [-37, 2, 75, 6, 1.8]]) addRot(x, z, w, .6, h, a, kMats.stone);
+  for (const [x, z] of [[-24, 31], [-23, 32], [-23.2, 30.4], [-36, 19]]) { part(new THREE.CylinderGeometry(.3, .42, .9, 12), x, .45, z, kMats.timber, true); boxes.push({ x, z, hw: .3, hd: .3, cos: 1, sin: 0, top: .9 }); }
+  // villas: brick blocks at odd angles, roofs 2.4 and 4.8 to run and jump between
+  for (const [x, z, a, w, d, h] of [[24, -17, -18, 10, 7, 2.4], [33, -22, 24, 7, 7, 4.8], [17, -24, 40, 6, 5, 2.4], [28, 12, 33, 8, 6, 2.4], [30, 25, -25, 9, 7, 4.8], [19, 31, 8, 8, 5, 2.4]]) {
+    addRot(x, z, w, d, h, a, mats.brick);
+    for (const lx of [-w / 4, w / 4]) { const [px, pz] = turned(x, z, a, lx, d / 2 + .03); deco(px, h - 1, pz, 1.4, .9, .06, kMats.blue, a); }
+    if (h > 3) part(new THREE.CylinderGeometry(.8, .8, 1.3, 14), x, h + .65, z, kMats.tank, true);
+  }
+  for (const [x, z, a] of [[19, -15, -18], [27, -22, 24], [23, 15, 33], [26, 29, 8]]) addRot(x, z, 1.5, 1.5, 1.2, a, mats.crate);
+  // market curving from the plaza towards the south-east store
+  [[2, -14, 25], [8, -16, 5], [14, -14, -28], [3, -23, 55], [10, -9, -12]].forEach(([x, z, a], n) => {
+    addRot(x, z, 3.2, 1.1, 1, a, mats.wood);
+    for (const s of [-1.6, 1.6]) { const [px, pz] = turned(x, z, a, s, 0); deco(px, 1.25, pz, .1, 2.5, .1, mats.steel, a); }
+    for (let i = 0; i < 6; i++) { const [px, pz] = turned(x, z, a, -1.5 + i * .6, 0); deco(px, 2.55, pz, .6, .08, 2, i % 2 ? kMats.white : n % 2 ? kMats.orange : kMats.blue, a); }
+    for (let i = 0; i < 5; i++) { const [px, pz] = turned(x, z, a, -1.2 + i * .6, 0); deco(px, 1.12, pz, .4, .24, .5, i % 2 ? kMats.orange : kMats.tank, a); }
+  });
+  hangul('떡볶이 · 순대', 8, 3, -15.9, 3, rad(5), '#b8231c', '#fff3c4'); hangul('과일 · 채소', 14, 3, -13.9, 3, rad(-28), '#b8231c', '#fff3c4');
+  addRot(-8, -17, 5, 3, 2.2, -35, kMats.orange); { const [x, z] = turned(-8, -17, -35, 0, 1.55); hangul('포장마차', x, 1.5, z, 3.4, rad(-35), '#e06a1c'); }
+  for (const [x, z, a, label, sx] of [[3, -35.5, -8, '24시 편의점', 1], [4, 33, 188, '동네 슈퍼', -1]]) {
+    addRot(x, z, 10, 4.5, 3.4, a, kMats.white);
+    { const [px, pz] = turned(x, z, a, 0, 2.28); deco(px, 1.2, pz, 7, 2.2, .06, kMats.blue, a); }
+    { const [px, pz] = turned(x, z, a, 0, 2.33); hangul(label, px, 2.8, pz, 5, rad(a), '#1f7a4a'); }
+    const [vx, vz] = turned(x, z, a, sx * 6, 1.8), v = vending(sx > 0 ? 0xd2202a : 0x1d5fd0); v.position.set(vx, 0, vz); v.rotation.y = rad(a); MAP.add(v); boxes.push({ x: vx, z: vz, hw: .5, hd: .4, cos: Math.cos(rad(a)), sin: Math.sin(rad(a)), top: 2 });
+  }
+  addRot(35, -1, 2, 4.4, 1.3, -50, kMats.white); { const [x, z] = turned(35, -1, -50, 0, -1.2); addRot(x, z, 1.9, 1.8, 2.1, -50, kMats.blue); }
+  // utility poles with wires strung at different angles
+  const poles = [[-13, 5], [4, 7], [19, 7], [17, -9], [-2, -29]];
+  poles.forEach(([x, z], i) => { addBox(x, z, .35, .35, 7.5, mats.con); if (i) { const [px, pz] = poles[i - 1], dx = x - px, dz = z - pz; for (const y of [6.9, 7.3]) deco((x + px) / 2, y, (z + pz) / 2, Math.hypot(dx, dz), .025, .025, kMats.wire, -Math.atan2(dz, dx) * 180 / Math.PI); } });
+  // beyond the wall: hills, apartment blocks, the tower on its mountain
+  for (const [x, z, rr, hh] of [[-30, -80, 34, 17], [55, -60, 22, 12], [-75, 20, 28, 14]]) part(new THREE.ConeGeometry(rr, hh, 9), x, hh / 2, z, kMats.leaf);
+  part(new THREE.CylinderGeometry(.9, 1.3, 20, 8), -30, 26, -80, kMats.white); part(new THREE.CylinderGeometry(3, 2.4, 4, 12), -30, 37, -80, kMats.stone); part(new THREE.CylinderGeometry(.15, .4, 10, 6), -30, 44, -80, kMats.orange);
+  for (const [x, z, a, h] of [[62, 15, -70, 26], [58, 38, -50, 20], [20, 64, 5, 24], [-18, 62, -10, 18], [68, -18, 80, 17]]) { deco(x, h / 2, z, 12, h, 6, kMats.white, a); for (let y = 3; y < h; y += 3) { const [px, pz] = turned(x, z, a, 0, 0); deco(px, y, pz, 12.2, .9, 6.2, kMats.blue, a); } }
+  mergeByMat(decos);
+  spawns = [[-36, -16], [-27, -34], [-3, -40], [13, -28], [36, -31], [40, -12], [36, 29], [12, 38], [-8, 30], [-33, 36], [-40, 13], [-26, 2], [20, 20], [2, 24]];
 } };
 const SPOTS = [['perk', 'quick'], ['wall', ['sg', 1500]], ['exfil'], ['perk', 'jug'], ['wall', ['ar', 1400]], ['perk', 'speed'], ['armor'], ['perk', 'tap'], ['perk', 'stamin'], ['box'], ['wall', ['dmr', 1800]], ['perk', 'phd'],
   ['power'], ['perk', 'dead'], ['ammo'], ['perk', 'mule'], ['perk', 'cherry'], ['wall', ['lmg', 3500]], ['perk', 'tomb'], ['perk', 'who'], ['perk', 'vulture'], ['perk', 'widow'], ['wall', ['sr', 2500]], ['perk', 'elem'], ['perk', 'percep'], ['perk', 'melee'], ['perk', 'wisp'], ['pack']];
