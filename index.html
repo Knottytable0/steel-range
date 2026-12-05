@@ -797,7 +797,7 @@ function dressGun(g, k) {
 //   ak47.glb © DavidFalke, CC BY 4.0 · ar15.glb © TheParaziT, CC BY 4.0 · honeybadger.glb, ak203.glb © D_U, CC BY 4.0
 // at: rotation about Y and offset that put the grip at z .1 and the bore at y .015; hip/ads: where the gun group sits
 const rigs = {}, RIGS = {
-  ak: { file: 'ak47.glb', s: .0095, ry: Math.PI / 2, at: [0, .015 - 13.65 * .0095, .1 + 28.5 * .0095], gun: 'bn_AK_Grip_05', hip: [.12, -.14, -.27], ads: [0, -.068, -.21], muzzle: 0 },
+  ak: { file: 'ak47.glb', s: .0095, ry: Math.PI / 2, at: [0, .015 - 13.65 * .0095, .1 + 28.5 * .0095], gun: 'bn_AK_Grip_05', rackAt: .75, hip: [.12, -.14, -.27], ads: [0, -.068, -.21], muzzle: 0 },
   ar: { file: 'ar15.glb', s: .48, ry: Math.PI, at: [-.163 * .48, .015 - 3.384 * .48, .1 + .74 * .48], gun: 'body_0160', hip: [.085, -.135, -.27], ads: [0, -.087, -.27], muzzle: 0, clip: 'Reload', empty: 'Full_Reload' },
 };
 RIGS.dmr = { ...RIGS.ar, ads: [0, -.093, -.2] };  // the M110 is the same AR family: same arms and reload clips
@@ -976,6 +976,15 @@ function loadRigs() {
     const mixer = new THREE.AnimationMixer(sc), named = n => (n && THREE.AnimationClip.findByName(file.animations, n)) || file.animations[0];
     const rig = { ...c, root, mixer, play(empty) {  // pick the tactical or the empty-magazine reload
       const next = named(empty && c.empty ? c.empty : c.clip); if (next === rig.now) return; mixer.stopAllAction(); mixer.clipAction(next).play(); rig.now = next; rig.dur = next.duration; } };
+    rig.scrub = (p, empty) => {  // pose the reload at 0..1. rackAt: a single clip that racks the bolt at the end; with a round
+      rig.play(empty);           // still chambered, cross-fade from there to the clip's final pose instead
+      const t = p * rig.dur * .999, skip = rig.rackAt && !empty && p > rig.rackAt;
+      if (rig.tail) rig.tail.stop();
+      const a = mixer.clipAction(named(empty && c.empty ? c.empty : c.clip)); a.setEffectiveWeight(1);
+      if (!skip) return mixer.setTime(t);
+      const w = ease((p - rig.rackAt) / .2); rig.tail = rig.tail || mixer.clipAction(named(c.clip).clone());
+      a.time = rig.rackAt * rig.dur; a.setEffectiveWeight(1 - w); rig.tail.play(); rig.tail.time = rig.dur * .999; rig.tail.setEffectiveWeight(w); mixer.update(0);
+    };
     rig.play(false); mixer.setTime(0);
     rigs[k] = Object.assign(rig, { bone: sc.getObjectByName(c.gun), mats });
     if (k === 'ar') bakeArms(rig);
@@ -2161,7 +2170,8 @@ function updateVM(dt) {
       : k === 'sg' ? [...Array(n)].map((_, i) => [.12 + .68 * (i + .7) / n, 'shell']).concat(P.rlEmpty ? [[.9, 'rack']] : [])
       : { lmg: [[.12, 'lift'], [.33, 'out'], [.62, 'in'], [.77, 'home'], [.86, 'pull']], ak: [[.39, 'out'], [.64, 'in'], [.84, 'pull'], [.9, 'home']], ar: P.rlEmpty ? [[.36, 'out'], [.58, 'in'], [.72, 'lift']] : [[.38, 'out'], [.72, 'in'], [.8, 'home']], dmr: P.rlEmpty ? [[.36, 'out'], [.58, 'in'], [.72, 'lift']] : [[.38, 'out'], [.72, 'in'], [.8, 'home']],
           sr: [[.17, 'lift'], [.29, 'pull'], [.35, 'out'], [.65, 'in'], [.8, 'home'], [.85, 'lock']], pistol: [[.13, 'out'], [.58, 'in'], [.76, 'slide']] }[k] || [];
-    for (const [e, t] of beats) if (P.rlP < e && p >= e) { snd('reload', .8); kick(t); }
+    const racking = (e, t) => k !== 'sg' && (t === 'pull' || t === 'slide' || t === 'lock' || (k === 'sr' && (t === 'lift' || t === 'home')) || (k === 'ak' && t === 'home'));
+    for (const [e, t] of beats) if (P.rlP < e && p >= e && (P.rlEmpty || ak || !racking(e, t))) { snd('reload', .8); kick(t); }
     P.rlP = p;
   }
   for (const [x, v, kk, c] of [[SPR.p, SPR.v, 320, 15], [SPR.r, SPR.w, 320, 15], [CSH.r, CSH.w, 420, 24]]) {  // ω≈18-20 rad/s, under-damped: a small wobble gone in ~.25 s
@@ -2215,13 +2225,13 @@ function updateVM(dt) {
       u.belt.visible = p < .2 || p > .67;
       if (u.lh) { const h = u.lh.userData.home, top = o3(h, -.02, .09, .12), box = o3(h, -.03, -.17, .15), away = o3(h, -.12, -.55, .25);
         path(u.lh, [[.02, o3(h, 0, 0, 0)], [.09, top], [.18, top], [.28, box], [.4, away], [.5, away], [.62, box], [.7, top], [.78, top], [.92, o3(h, 0, 0, 0)]]); }
-      u.charger.position.z += .085 * band(p, .83, .87) * (1 - band(p, .89, .93));
+      if (P.rlEmpty) u.charger.position.z += .085 * band(p, .83, .87) * (1 - band(p, .89, .93));
     }
     x += SPR.p.x * side; y += SPR.p.y; z += SPR.p.z; rx += SPR.r.x; ry += SPR.r.y * side; rz += SPR.r.z * side;  // reload impacts
     const [qx, qy, qz, qa, qb, qc] = REC.at; x += qx * side; y += qy; z += qz; rx += qa; ry += qb * side; rz += qc * side;      // firing recoil
     if (u.rig && u.rig.lift && p >= 0) { const e = band(p, 0, .15) * (1 - band(p, .82, 1)); x += u.rig.lift[0] * e; y += u.rig.lift[1] * e; z += u.rig.lift[2] * e; }  // bring the hands into view
     g.position.set(x, y, z); g.rotation.set(rx, ry, rz);
-    if (u.rig) u.rig.play(p >= 0 && P.rlEmpty); if (u.rig) u.rig.mixer.setTime(p >= 0 ? p * u.rig.dur * .999 : 0);
+    if (u.rig) u.rig.scrub(Math.max(0, p), p >= 0 && P.rlEmpty);
     if (u.rig && u.rig.follow) u.rig.follow();
     const A = p >= 0 && !ak && !u.rig && ANIM[k];
     if (A) {
@@ -2232,7 +2242,7 @@ function updateVM(dt) {
       }
       clipAt(A.root, t); AV.applyQuaternion(g.quaternion); g.position.add(AV); g.quaternion.multiply(AQ);
       for (const [n, o] of [['magazine', u.mag], ['bolt', u.bolt], ['pump', u.pump], ['shell', u.shell], ['lh', u.lh], ['rh', u.rh]]) {
-        if (!o || !A[n]) continue;
+        if (!o || !A[n] || (k === 'sr' && !P.rlEmpty && (n === 'bolt' || n === 'rh'))) continue;  // round still chambered: no bolt work
         const vis = clipAt(A[n], n === 'pump' || n === 'lh' ? tp : t);
         o.position.copy(n === 'shell' ? tmp.fromArray(A.shellC) : o.userData.home || o.userData.base).add(AV);
         o.quaternion.copy(AQ); if (n === 'shell') o.quaternion.multiply(SHELLQ);
