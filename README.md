@@ -11,3 +11,11 @@ AK-47 모델과 재장전 동작: [AK47 Reload Animation](https://sketchfab.com/
 돌격소총 모델(`honeybadger.glb`): [low-poly Q Honey Badger](https://sketchfab.com/3d-models/low-poly-q-honey-badger-72e54e4bdf894b87bfa7297761902296) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
 
 AK 모델(`ak203.glb`): [low-poly AK-203](https://sketchfab.com/3d-models/low-poly-ak-203-a44e7208b34e47c7a1f7aeab6d08e379) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). `ak47.glb`는 재장전 동작만 사용(메시 제거).
+
+머즐(`muzzle.glb`): [low-poly Muzzle Device Set](https://sketchfab.com/3d-models/low-poly-muzzle-device-set-07f62ec5ca604446848d1a0238b11f1d) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
+
+도트·홀로 조준경(`colli.glb`): [low-poly Collimator Set](https://sketchfab.com/3d-models/low-poly-collimator-set-288373d26dd84db2898920222ac3e430) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
+
+ELCAN SpecterDR(`elcan.glb`): [low-poly Elcan SpecterDR](https://sketchfab.com/3d-models/low-poly-elcan-specterdr-1d41b64366544b62aae0c1c29b1c14bf) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
+
+기계식 가늠자(`irons.glb`): [low-poly Iron Sight Set](https://sketchfab.com/3d-models/low-poly-iron-sight-set-dd89d27a54474b2aa3bf1cadc699c556) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)

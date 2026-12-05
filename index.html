@@ -203,7 +203,7 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
 <label><input type="radio" name="prim" value="lmg"><span>M249</span></label>
 <label><input type="radio" name="prim" value="ak"><span>AK-47</span></label>
 </div>
-<p class="note">AK 재장전 동작 © DavidFalke (sketchfab.com/davidfalke), CC BY 4.0<br>돌격소총 팔·재장전 동작 © TheParaziT (sketchfab.com/TheParaziT), CC BY 4.0<br>돌격소총·AK 모델 © D_U (sketchfab.com/DU1701), CC BY 4.0</p>
+<p class="note">AK 재장전 동작 © DavidFalke (sketchfab.com/davidfalke), CC BY 4.0<br>돌격소총 팔·재장전 동작 © TheParaziT (sketchfab.com/TheParaziT), CC BY 4.0<br>돌격소총·AK·부착물 모델 © D_U (sketchfab.com/DU1701), CC BY 4.0</p>
 <label class="chk" id="akl"><input type="checkbox" id="ak"><span>샷건 양손 착용<br><span class="note">좌클릭=양손 번갈아 사격, 우클릭=두 총을 가운데로 모아 조준. 달리면서 쏠 수 있지만 탄이 크게 퍼짐.</span></span></label>
 <label class="chk"><input type="checkbox" id="akp"><span>권총 양손 착용<br><span class="note">2번 무기. 좌클릭=양손 번갈아 사격, 우클릭=모아 조준. 달리면서 사격 가능.</span></span></label>
 <p class="note">보조무기: 권총 · 투척 칼 2개</p>
@@ -550,7 +550,7 @@ const COMP = O('comp', '보정기', { recoil: .75, hip: 1.15 }, '반동 -25%', '
 const CHOKE = O('choke', '초크', { hip: .75, adsSpread: .75, adsTime: 1.08 }, '산탄이 25% 모임', '조준 속도 약간 느려짐');
 const DOT = O('dot', '레드 도트', { adsSpread: .85, adsTime: 1.06 }, '정조준 정확도 +, 깔끔한 시야', '조준 속도 약간 느려짐');
 const HOLO = O('holo', '홀로그램', { adsSpread: .75, adsTime: 1.1, fov: -4 }, '정조준 정확도 ++, 약간 확대', '조준 속도 느려짐');
-const X3 = O('x3', '3배율 스코프', { adsSpread: .5, adsTime: 1.35, fov: -25, scope: 1 }, '3배 확대, 원거리 정확도 +++', '조준 속도 많이 느려짐');
+const X3 = O('x3', '엘칸 3배율', { adsSpread: .5, adsTime: 1.35, setFov: 30, scope: 1 }, '3배 확대, 원거리 정확도 +++', '조준 속도 많이 느려짐');
 const VERT = O('vert', '수직 손잡이', { recoil: .78, adsTime: 1.1 }, '반동 -22%', '조준 속도 느려짐');
 const ANGLE = O('angle', '앵글 손잡이', { adsTime: .85, hip: 1.12 }, '조준 속도 +15%', '비조준 탄퍼짐 +12%');
 const HEAVY = O('heavy', '정밀 개머리판', { recoil: .82, adsTime: 1.1, move: .96 }, '반동 -18%', '조준·이동 느려짐');
@@ -566,7 +566,7 @@ const MODS = {
   ar: slots({ muzzle: ['기본 소염기', SUPP, COMP], optic: ['기계식 가늠자', DOT, HOLO, X3], grip: ['없음', VERT, ANGLE], mag: ['30발', ...mags(50, 20)], stock: ['기본', HEAVY, LIGHT] }),
   sg: slots({ muzzle: ['기본', SUPP, CHOKE], optic: ['기계식 가늠자', DOT, HOLO], mag: ['6발', ...mags(8, 4, '연장 튜브 8발', '속사 클립 4발')], stock: ['기본', HEAVY, LIGHT] }),
   sr: slots({ muzzle: ['기본', SUPP, COMP], optic: ['6배율 (기본)',
-    O('x3', '3배율 스코프', { adsTime: .75, setFov: 30 }, '조준 속도 +25%', '확대 배율 낮음'),
+    O('x3', '엘칸 3배율', { adsTime: .75, setFov: 30 }, '조준 속도 +25%', '확대 배율 낮음'),
     O('x10', '10배율 스코프', { adsTime: 1.3, setFov: 9 }, '초원거리 확대', '조준 속도 느려짐')], mag: ['5발', ...mags(8, 3)], stock: ['기본', HEAVY, LIGHT] }),
   dmr: slots({ muzzle: ['기본', SUPP, COMP], optic: ['4배율 (기본)',
     O('dot', '레드 도트', { ...NONSCOPE, setFov: 55, adsTime: .7 }, '조준 속도 +30%, 넓은 시야', '확대 없음'),
@@ -588,6 +588,7 @@ const BASE = Object.fromEntries(Object.keys(MODS).map(k => [k, { ...W[k] }]));
 if (!S.gm) S.gm = { ar: S.mods || {} };  // loadouts saved before every gun could be modded
 const modsOf = k => S.gm[k] || {};
 const optOf = (k, [key, , list]) => list.find(o => o[0] === modsOf(k)[key]) || list[0];  // unknown saved ids fall back to stock
+const DOT_H = { dot: .054, holo: .0605, pistol: .036 };  // reticle height above the rail, per sight model
 function applyMods() {
   for (const k in MODS) {
     const w = { adsTime: 1, move: 1, kickMul: 1, quiet: 0, ...BASE[k] };
@@ -596,7 +597,7 @@ function applyMods() {
       if (m.hip) w.hip *= m.hip; if (m.adsSpread) w.ads *= m.adsSpread; if (m.adsTime) w.adsTime *= m.adsTime; if (m.move) w.move *= m.move;
       if (m.reload) w.reload *= m.reload; if (m.mag) w.mag = m.mag; if (m.fov) w.fov += m.fov; if (m.setFov) w.fov = m.setFov; if (m.scope !== undefined) w.scope = m.scope; if (m.adsZ) w.adsZ = m.adsZ; if (m.quiet) w.quiet = 1; }
     const o = modsOf(k).optic;  // the sight line follows whatever is mounted
-    if (o && (k === 'pistol' ? o === 'dot' : k !== 'sr' && MODS[k].some(sl => sl[0] === 'optic' && sl[2].some(x => x[0] === o)))) w.sight = FIT[k].optic[0] + (k === 'pistol' ? .022 : .028);
+    if (o && (k === 'pistol' ? o === 'dot' : k !== 'sr' && MODS[k].some(sl => sl[0] === 'optic' && sl[2].some(x => x[0] === o)))) w.sight = FIT[k].optic[0] + (k === 'pistol' ? DOT_H.pistol : DOT_H[o] || .05);
     w.hip = +w.hip.toFixed(2); w.ads = +w.ads.toFixed(2); if (tierOf(k)) w.mag = Math.round(w.mag * (1 + .25 * tierOf(k))); W[k] = w;
   }
 }
@@ -736,35 +737,24 @@ const attMt = { dark: metal(0x1b1d20), body: metal(0x2c2f33), tan: new THREE.Mes
 // attachments in each gun's own coordinates (-Z is the muzzle); FIT says where they go
 function dressGun(g, k) {
   const u = g.userData, F = FIT[k], M0 = {}; for (const slot of MODS[k]) M0[slot[0]] = optOf(k, slot)[0];
-  const part = n => g.children.find(o => o.userData.part === n), hide = (...n) => n.forEach(x => { const o = part(x); if (o) o.visible = false; });
+  const part = n => g.children.find(o => o.userData.part === n), hide = (...n) => g.children.forEach(o => { if (n.includes(o.userData.part)) o.visible = false; });
   const add = (geo, mt, x, y, z, rx = 0) => { const b = new THREE.Mesh(geo, mt); b.position.set(x, y, z); b.rotation.x = rx; b.userData.base = b.position.clone(); b.userData.att = true; g.add(b); return b; };
   const box = (w, h, d, x, y, z, mt = attMt.dark, rx) => add(new THREE.BoxGeometry(w, h, d), mt, x, y, z, rx);
   const rod = (r, len, x, y, z, mt = attMt.dark, n = 12) => add(new THREE.CylinderGeometry(r, r, len, n), mt, x, y, z, Math.PI / 2);
   const small = k === 'pistol';
-  if (M0.muzzle) {
-    const [z, y] = F.muzzle, r = small ? .7 : 1; hide('flash_hider', 'suppressor');
-    if (M0.muzzle === 'supp') { const len = small ? .11 : .16; rod(.019 * r, len, 0, y, z - len / 2); rod(.021 * r, .012, 0, y, z - .007, attMt.body); u.tip = z - len; }
-    else { const len = small ? .035 : .075, choke = M0.muzzle === 'choke'; rod((choke ? .0135 : .015) * r, len, 0, y, z - len / 2, attMt.body, choke ? 14 : 8);
-      if (!choke) for (let i = 1; i < 4; i++) box(.033 * r, .008 * r, .007 * r, 0, y + .012 * r, z - len * i / 4); u.tip = z - len; }
+  // a part from the files: base on the rail for sights, rear face and bore for muzzle devices (-Z forward)
+  const model = (name, y, z) => (PARTS[name] || []).map(({ g: geo, mt }) => add(geo, mt, 0, y, z));
+  if (M0.muzzle && PARTS.elcan) {
+    const [z, y] = F.muzzle, cal = small ? '9' : k === 'ar' || k === 'lmg' ? '556' : '762';
+    const name = M0.muzzle === 'choke' ? 'fh_762' : (M0.muzzle === 'supp' ? 'sil_' : 'mb_') + cal;
+    hide('flash_hider', 'suppressor'); model(name, y, z); u.tip = z - PARTS[name].len;
   }
 
-  if (M0.optic && k === 'sr') {  // scopes only: swap the whole tube, or stretch the stock one
-    if (M0.optic === 'x10') { const sc = part('scope'); if (sc) { rod(.03, .07, .004, .098, -.25, attMt.body, 16); rod(.022, .04, .004, .098, .21, attMt.body, 14); } }
-    else { hide('scope'); rod(.015, .16, 0, .083, .02, attMt.body, 14); rod(.02, .035, 0, .083, -.07); rod(.019, .028, 0, .083, .1); for (const z of [-.02, .06]) box(.012, .026, .016, 0, .06, z); }
-  } else if (M0.optic) {
+  if (M0.optic === 'x10') { const sc = part('scope'); if (sc) { rod(.03, .07, .004, .098, -.25, attMt.body, 16); rod(.022, .04, .004, .098, .21, attMt.body, 14); } }
+  else if (M0.optic && PARTS.elcan) {  // sniper stock scope comes off too
     hide('rear_sight', 'front_sight', 'scope', 'glass');
     const [ry, z] = F.optic, first = g.children.length;
-    if (small) {  // pistol mini dot rides on the slide
-      box(.02, .006, .03, 0, ry + .003, z); add(new THREE.TorusGeometry(.012, .0012, 6, 20), attMt.body, 0, ry + .022, z); box(.004, .012, .006, 0, ry + .011, z); add(new THREE.CircleGeometry(.0115, 20), attMt.glass, 0, ry + .022, z);
-    } else {
-      const dy = ry - .047, dz = z - .03, B = (w, h, d, x, y, zz, mt) => box(w, h, d, x, y + dy, zz + dz, mt), C = (r, len, x, y, zz, mt, n) => rod(r, len, x, y + dy, zz + dz, mt, n);
-      if (M0.optic === 'x3') { C(.013, .15, 0, .076, .02, attMt.body, 14); C(.0175, .03, 0, .076, -.065); C(.0165, .025, 0, .076, .095); B(.012, .018, .016, 0, .056, -.01); B(.012, .018, .016, 0, .056, .055); C(.005, .012, 0, .093, .015).rotation.x = 0; }
-      else {
-        B(.022, .008, .034, 0, .051, .03);
-        if (M0.optic === 'dot') { add(new THREE.TorusGeometry(.0185, .0013, 6, 24), attMt.body, 0, .075 + dy, .03 + dz); B(.004, .004, .008, 0, .056, .03); add(new THREE.CircleGeometry(.018, 24), attMt.glass, 0, .075 + dy, .03 + dz); }
-        else { for (const x of [-.019, .019]) B(.0018, .038, .012, x, .075, .03, attMt.body); B(.0398, .0018, .012, 0, .0945, .03, attMt.body); B(.0398, .0025, .012, 0, .056, .03); add(new THREE.PlaneGeometry(.036, .036), attMt.glass, 0, .075 + dy, .028 + dz); }
-      }
-    }
+    model(small ? 'pistol' : M0.optic, ry, z);
     const host = small ? u.slide : u.cover;  // parts that move carry their sight with them
     if (host) for (const m of g.children.slice(first)) { m.position.sub(host.userData.base); host.add(m); }
   }
@@ -805,7 +795,7 @@ function dressGun(g, k) {
 // at: rotation about Y and offset that put the grip at z .1 and the bore at y .015; hip/ads: where the gun group sits
 const rigs = {}, RIGS = {
   ak: { file: 'ak47.glb', s: .0095, ry: Math.PI / 2, at: [0, .015 - 13.65 * .0095, .1 + 28.5 * .0095], gun: 'bn_AK_Grip_05', hip: [.12, -.14, -.27], ads: [0, -.068, -.21], muzzle: 0 },
-  ar: { file: 'ar15.glb', s: .48, ry: Math.PI, at: [-.163 * .48, .015 - 3.384 * .48, .1 + .74 * .48], gun: 'body_0160', hip: [.085, -.135, -.27], ads: [0, -.093, -.27], muzzle: 0, clip: 'Reload', empty: 'Full_Reload' },
+  ar: { file: 'ar15.glb', s: .48, ry: Math.PI, at: [-.163 * .48, .015 - 3.384 * .48, .1 + .74 * .48], gun: 'body_0160', hip: [.085, -.135, -.27], ads: [0, -.087, -.27], muzzle: 0, clip: 'Reload', empty: 'Full_Reload' },
 };
 function setGeo(k, list) {  // centre each part on itself, as the built-in guns are stored
   GEO[k] = list.map(({ name, g, mt }) => { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()), z0 = g.boundingBox.min.z; g.translate(-c.x, -c.y, -c.z); return { n: name, g, mt, c, z0 }; });
@@ -815,10 +805,12 @@ function setGeo(k, list) {  // centre each part on itself, as the built-in guns 
 // at: scale, then model-space bore height and the gun z of model x = 0; part: [node name, our part], anything else is receiver
 const SWAP = {
   ar: { file: 'honeybadger.glb', s: .12, bore: .22, z: -.073, bones: { magazine: 'mag_0171', bolt: 'bolt_0167', charging: 'charging_handle_0172' }, spare: 'mag_2_0175',
-    part: [[/mag_empty/, 'magazine'], [/30rnd|300blk/, null], [/bolt_4/, 'bolt'], [/charging/, 'charging'], [/stock/, 'stock'], [/silencer/, 'suppressor'], [/iron_sights/, 'rear_sight']] },
+    part: [[/mag_empty/, 'magazine'], [/30rnd|300blk/, null], [/bolt_4/, 'bolt'], [/charging/, 'charging'], [/stock/, 'stock'], [/silencer/, 'suppressor'], [/iron_sights/, null]],
+    irons: [['iron_rear', .1], ['iron_front', -.4]] },
   ak: { file: 'ak203.glb', s: .09, bore: .181, z: .012, lift: .05, bones: { magazine: 'bn_AK_magazin_055', bolt: 'bn_AK_receiver_09' }, spare: 'bn_AK_magazin1_056',
     part: [[/epmty|76239/, null], [/30rnd/, 'magazine'], [/bolt_6/, 'bolt'], [/stock/, 'stock'], [/flah_hider/, 'flash_hider']] },
 };
+const IRON_Y = .052;
 function loadSwap(k, done, fail) {
   const cfg = SWAP[k];
   new THREE.GLTFLoader().load(cfg.file, file => {
@@ -831,7 +823,8 @@ function loadSwap(k, done, fail) {
       const n = g.attributes.position.count;
       for (let i = 0; i < n; i++) { for (let a = 0; a < 3; a++) { p[0].push(g.attributes.position.array[i * 3 + a]); p[1].push(g.attributes.normal.array[i * 3 + a]); } p[2].push(c.r, c.g, c.b); }
     });
-    setGeo(k, Object.entries(by).map(([name, p]) => { const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((a, i) => g.setAttribute(a, new THREE.Float32BufferAttribute(p[i], 3))); return { name, g, mt }; }));
+    const extra = (cfg.irons || []).flatMap(([key, z]) => (PARTS[key] || []).map(p => ({ name: 'rear_sight', g: p.g.clone().translate(0, IRON_Y, z), mt: p.mt })));
+    setGeo(k, Object.entries(by).map(([name, p]) => { const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((a, i) => g.setAttribute(a, new THREE.Float32BufferAttribute(p[i], 3))); return { name, g, mt }; }).concat(extra));
     done();
   }, undefined, fail);
 }
@@ -880,6 +873,48 @@ function akArms() {
   // only the hand's travel is copied: taking its rotation too swings our long forearm across the screen
   rig.follow = () => { rig.root.updateWorldMatrix(true, true); for (const { h, palm } of list) h.position.copy(at(palm)); };
   hold.remove(rig.root);
+}
+// attachment models © D_U, CC BY 4.0. Each file is a set laid out side by side: pick a node by name and rebase it.
+// [key, file, node, scale, anchor]  anchor 'rail': bottom centre; 'bore': rear face on the bore line
+const PARTS = {};
+const PART_LIST = [
+  ...['9mm', '762mm', '556m'].map(c => ['sil_' + parseInt(c), 'muzzle', 'sil_' + c, c === '9mm' ? .075 : .1, 'bore']),
+  ...['9mm', '762mm', '556mm'].map(c => ['mb_' + parseInt(c), 'muzzle', 'mb_' + c, .11, 'bore']), ['fh_762', 'muzzle', 'fh_762', .11, 'bore'],
+  ['dot', 'colli', 'aimpoint', .11, 'rail'], ['holo', 'colli', 'eotech', .11, 'rail'], ['pistol', 'colli', '403r', .075, 'rail'],
+  ['x3', 'elcan', 'elcan', .11, 'rail'], ['elcan', 'elcan', 'elcan', .11, 'rail'],
+  ['iron_rear', 'irons', 'mbus_3_rear', .11, 'rail'], ['iron_front', 'irons', 'mbus_3_front', .11, 'rail']];
+// the set's rear apertures are capped: drop the triangles over the peep so the target shows through (height above the rail)
+function openPeep(g, y, r) {
+  const keep = {}, n = g.attributes.position.count;
+  for (const [name, at] of Object.entries(g.attributes)) { const p = at.array, out = [], P0 = g.attributes.position.array;
+    for (let i = 0; i < n; i += 3) if (Math.hypot((P0[i * 3] + P0[i * 3 + 3] + P0[i * 3 + 6]) / 3, (P0[i * 3 + 1] + P0[i * 3 + 4] + P0[i * 3 + 7]) / 3 - y) > r) for (let k = i * 3; k < i * 3 + 9; k++) out.push(p[k]);
+    keep[name] = out; }
+  for (const [name, out] of Object.entries(keep)) g.setAttribute(name, new THREE.Float32BufferAttribute(out, 3));
+}
+function loadParts(done) {
+  const files = {}, names = [...new Set(PART_LIST.map(p => p[1]))]; let left = names.length;
+  const body = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .35, roughness: .6 }), red = new THREE.MeshBasicMaterial({ color: 0xff2a2a, side: THREE.DoubleSide });
+  const build = () => {
+    for (const [key, file, node, sc, anchor] of PART_LIST) {
+      if (!files[file]) continue;
+      const hold = new THREE.Group(); hold.add(files[file]); hold.rotation.y = Math.PI / 2; hold.scale.setScalar(sc); hold.updateMatrixWorld(true);
+      const found = [], box = new THREE.Box3();
+      files[file].traverse(o => { if (!o.isMesh || !o.parent.name.includes(node)) return; const g = o.geometry.toNonIndexed().applyMatrix4(o.matrixWorld); g.computeBoundingBox(); box.union(g.boundingBox); found.push([g, o.material]); });
+      hold.remove(files[file]);
+      if (!found.length) continue;
+      const mid = box.getCenter(new V3()), shift = anchor === 'bore' ? [-mid.x, -mid.y, -box.max.z] : [0, -box.min.y, -mid.z], solid = [[], [], []], extra = [];
+      for (const [g, m] of found) {
+        g.translate(...shift);
+        if (/glass/.test(m.name)) extra.push({ g, mt: attMt.glass }); else if (/red/.test(m.name)) extra.push({ g, mt: red });
+        else { const c = m.color.clone().multiplyScalar(1.5).addScalar(.04); for (let i = 0; i < g.attributes.position.count; i++) { for (let a = 0; a < 3; a++) { solid[0].push(g.attributes.position.array[i * 3 + a]); solid[1].push(g.attributes.normal.array[i * 3 + a]); } solid[2].push(c.r, c.g, c.b); } }
+      }
+      const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((a, i) => g.setAttribute(a, new THREE.Float32BufferAttribute(solid[i], 3)));
+      if (key === 'iron_rear') openPeep(g, .035, .0042);
+      PARTS[key] = [{ g, mt: body }, ...extra]; PARTS[key].len = box.max.z - box.min.z;
+    }
+    done();
+  };
+  for (const n of names) new THREE.GLTFLoader().load(n + '.glb', f => { files[n] = f.scene; if (!--left) build(); }, undefined, () => { toast('부착물 파일을 불러오지 못했습니다'); if (!--left) build(); });
 }
 function loadRigs() {
   for (const [k, c] of Object.entries(RIGS)) { const fail = () => toast(`${W[k].name} 파일을 불러오지 못했습니다`); new THREE.GLTFLoader().load(c.file, file => {
@@ -2334,7 +2369,7 @@ function updateNet(dt) {  // smooth the other players between updates
 }
 
 // ---------- start ----------
-buildMap(S.map); respawnPlayer(); for (let i = 0; i < 10; i++) spawnBot(makeBot()); loadRigs(); equip(); syncMenu(); renderSmith(); gsRefresh(); loadoutDirty = false; if (S.map === 'zombie') zStart();
+buildMap(S.map); respawnPlayer(); for (let i = 0; i < 10; i++) spawnBot(makeBot()); loadParts(loadRigs); equip(); syncMenu(); renderSmith(); gsRefresh(); loadoutDirty = false; if (S.map === 'zombie') zStart();
 let last = performance.now();
 // bloom without touching the main pass: copy the finished frame, keep the bright part, blur it small, add it back
 const bloom = (() => {
