@@ -883,13 +883,15 @@ const PART_LIST = [
   ['dot', 'colli', 'aimpoint', .11, 'rail'], ['holo', 'colli', 'eotech', .11, 'rail'], ['pistol', 'colli', '403r', .075, 'rail'],
   ['x3', 'elcan', 'elcan', .11, 'rail'], ['elcan', 'elcan', 'elcan', .11, 'rail'],
   ['iron_rear', 'irons', 'mbus_3_rear', .11, 'rail'], ['iron_front', 'irons', 'mbus_3_front', .11, 'rail']];
-// the set's rear apertures are capped: drop the triangles over the peep so the target shows through (height above the rail)
-function openPeep(g, y, r) {
-  const keep = {}, n = g.attributes.position.count;
-  for (const [name, at] of Object.entries(g.attributes)) { const p = at.array, out = [], P0 = g.attributes.position.array;
-    for (let i = 0; i < n; i += 3) if (Math.hypot((P0[i * 3] + P0[i * 3 + 3] + P0[i * 3 + 6]) / 3, (P0[i * 3 + 1] + P0[i * 3 + 4] + P0[i * 3 + 7]) / 3 - y) > r) for (let k = i * 3; k < i * 3 + 9; k++) out.push(p[k]);
-    keep[name] = out; }
-  for (const [name, out] of Object.entries(keep)) g.setAttribute(name, new THREE.Float32BufferAttribute(out, 3));
+// the set's rear sights are capped solid: flatten the leaf onto the base and put a closed plate with a real aperture there
+// (heights above the rail; the peep centre .035 is what RIGS.ar.ads lines up with)
+function peepLeaf(list) {
+  const g = list[0].g, p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > .021) p.setY(i, .021);
+  g.computeVertexNormals();
+  const leaf = new THREE.Shape([[-.0048, .019], [.0048, .019], [.0048, .029], [.0072, .032], [.0072, .039], [.0048, .043], [.0048, .0485], [.0028, .0485], [.0028, .044], [-.0028, .044], [-.0028, .0485], [-.0048, .0485], [-.0048, .043], [-.0072, .039], [-.0072, .032], [-.0048, .029]].map(q => new THREE.Vector2(...q)));
+  leaf.holes.push(new THREE.Path().absarc(0, .035, .0036, 0, Math.PI * 2, true));
+  list.push({ g: new THREE.ExtrudeGeometry(leaf, { depth: .005, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, .0065), mt: attMt.dark });
 }
 function loadParts(done) {
   const files = {}, names = [...new Set(PART_LIST.map(p => p[1]))]; let left = names.length;
@@ -909,8 +911,8 @@ function loadParts(done) {
         else { const c = m.color.clone().multiplyScalar(1.5).addScalar(.04); for (let i = 0; i < g.attributes.position.count; i++) { for (let a = 0; a < 3; a++) { solid[0].push(g.attributes.position.array[i * 3 + a]); solid[1].push(g.attributes.normal.array[i * 3 + a]); } solid[2].push(c.r, c.g, c.b); } }
       }
       const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((a, i) => g.setAttribute(a, new THREE.Float32BufferAttribute(solid[i], 3)));
-      if (key === 'iron_rear') openPeep(g, .035, .0042);
-      PARTS[key] = [{ g, mt: body }, ...extra]; PARTS[key].len = box.max.z - box.min.z;
+      PARTS[key] = [{ g, mt: body }, ...extra];
+      if (key === 'iron_rear') peepLeaf(PARTS[key]); PARTS[key].len = box.max.z - box.min.z;
     }
     done();
   };
