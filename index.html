@@ -609,6 +609,9 @@ const BASE = Object.fromEntries(Object.keys(MODS).map(k => [k, { ...W[k] }]));
 if (!S.gm) S.gm = { ar: S.mods || {} };  // loadouts saved before every gun could be modded
 const modsOf = k => S.gm[k] || {};
 const optOf = (k, [key, , list]) => list.find(o => o[0] === modsOf(k)[key]) || list[0];  // unknown saved ids fall back to stock
+// AK dust covers differ in height (measured rail tops): the sight's clamp drops 3 mm over the rail teeth, 1 mm on the plain cover
+const AK_SEAT = { ak15k: .0589, ak104: .0529 };
+const opticY = (k, o) => k !== 'ak' ? FIT[k].optic[0] : (AK_SEAT[modsOf(k).cover] || .0601) - (o === 'dot' ? .0025 : 0);  // the dot's lever hangs below its base
 const DOT_H = { dot: .0417, holo: .0468, pistol: .036 };  // reticle height above the rail, per sight model
 function applyMods() {
   for (const k in MODS) {
@@ -619,7 +622,7 @@ function applyMods() {
       if (m.hip) w.hip *= m.hip; if (m.adsSpread) w.ads *= m.adsSpread; if (m.adsTime) w.adsTime *= m.adsTime; if (m.move) w.move *= m.move;
       if (m.reload) w.reload *= m.reload; if (m.mag) w.mag = m.mag; if (m.fov) w.fov += m.fov; if (m.setFov) w.fov = m.setFov; if (m.scope !== undefined) w.scope = m.scope; if (m.adsZ) w.adsZ = m.adsZ; if (m.quiet) w.quiet = 1; if (m.zoom) w.zoom = m.zoom; }
     const o = modsOf(k).optic;  // the sight line follows whatever is mounted
-    if (o && (k === 'pistol' ? o === 'dot' : k !== 'sr' && MODS[k].some(sl => sl[0] === 'optic' && sl[2].some(x => x[0] === o)))) w.sight = FIT[k].optic[0] + (k === 'pistol' ? DOT_H.pistol : DOT_H[o] || .05);
+    if (o && (k === 'pistol' ? o === 'dot' : k !== 'sr' && MODS[k].some(sl => sl[0] === 'optic' && sl[2].some(x => x[0] === o)))) w.sight = opticY(k, o) + (k === 'pistol' ? DOT_H.pistol : DOT_H[o] || .05);
     w.hip = +w.hip.toFixed(2); w.ads = +w.ads.toFixed(2); if (tierOf(k)) w.mag = Math.round(w.mag * (1 + .25 * tierOf(k))); W[k] = w;
   }
 }
@@ -775,7 +778,7 @@ function dressGun(g, k) {
   if (M0.optic === 'x10') { const sc = part('scope'); if (sc) { rod(.03, .07, .004, .098, -.25, attMt.body, 16); rod(.022, .04, .004, .098, .21, attMt.body, 14); } }
   else if (M0.optic && PARTS.elcan) {  // sniper stock scope comes off too
     hide('rear_sight', 'front_sight', 'scope', 'glass');
-    const [ry, z] = F.optic, first = g.children.length;
+    const ry = opticY(k, M0.optic), z = F.optic[1], first = g.children.length;
     model(small ? 'pistol' : M0.optic, ry, z);
     const host = small ? u.slide : u.cover;  // parts that move carry their sight with them
     if (host) for (const m of g.children.slice(first)) { m.position.sub(host.userData.base); host.add(m); }
