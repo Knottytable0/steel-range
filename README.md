@@ -6,4 +6,6 @@
 
 AK-47 모델과 재장전 동작: [AK47 Reload Animation](https://sketchfab.com/3d-models/ak47-reload-animation-free-download-c57b0a289af147c68c4b06d9ef960469) by [DavidFalke](https://sketchfab.com/davidfalke), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). 게임용으로 부품 분리·색 지정·동작 변환.
 
-돌격소총 1인칭 모델·팔·재장전 동작(`ar15.glb`): [AR-15 Animations Miniset](https://sketchfab.com/3d-models/ar-15-animations-miniset-e3b0951ec7a54de188f7fe3e6c38a9ad) by [TheParaziT](https://sketchfab.com/TheParaziT), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). 텍스처 축소, 재장전 동작만 포함.
+돌격소총 팔·재장전 동작(`ar15.glb`): [AR-15 Animations Miniset](https://sketchfab.com/3d-models/ar-15-animations-miniset-e3b0951ec7a54de188f7fe3e6c38a9ad) by [TheParaziT](https://sketchfab.com/TheParaziT), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). 텍스처 축소, 재장전 동작만 포함.
+
+돌격소총 모델(`honeybadger.glb`): [low-poly Q Honey Badger](https://sketchfab.com/3d-models/low-poly-q-honey-badger-72e54e4bdf894b87bfa7297761902296) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)

@@ -203,7 +203,7 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
 <label><input type="radio" name="prim" value="lmg"><span>M249</span></label>
 <label><input type="radio" name="prim" value="ak"><span>AK-47</span></label>
 </div>
-<p class="note">AK-47 모델·재장전 동작 © DavidFalke (sketchfab.com/davidfalke), CC BY 4.0<br>돌격소총 1인칭 모델·팔·재장전 동작 © TheParaziT (sketchfab.com/TheParaziT), CC BY 4.0</p>
+<p class="note">AK-47 모델·재장전 동작 © DavidFalke (sketchfab.com/davidfalke), CC BY 4.0<br>돌격소총 팔·재장전 동작 © TheParaziT (sketchfab.com/TheParaziT), CC BY 4.0<br>돌격소총 모델 © D_U (sketchfab.com/DU1701), CC BY 4.0</p>
 <label class="chk" id="akl"><input type="checkbox" id="ak"><span>샷건 양손 착용<br><span class="note">좌클릭=양손 번갈아 사격, 우클릭=두 총을 가운데로 모아 조준. 달리면서 쏠 수 있지만 탄이 크게 퍼짐.</span></span></label>
 <label class="chk"><input type="checkbox" id="akp"><span>권총 양손 착용<br><span class="note">2번 무기. 좌클릭=양손 번갈아 사격, 우클릭=모아 조준. 달리면서 사격 가능.</span></span></label>
 <p class="note">보조무기: 권총 · 투척 칼 2개</p>
@@ -577,7 +577,7 @@ const MODS = {
 // where the parts sit on each model: muzzle [z, y], optic [rail y, z], grip [drop, z], stock [front z, butt z, top y, bottom y]
 const FIT = {
   ak: { muzzle: [-.484, .015], optic: [.05, .02], grip: [-.003, -.2], stock: [.14, .346, .023, -.088], cut: 1 },
-  ar: { muzzle: [-.367, .015], optic: [.037, -.01], grip: [0, -.2], stock: [.225, .453, .035, -.118], cut: 1 },
+  ar: { muzzle: [-.437, .015], optic: [.0535, .03], grip: [-.002, -.2], stock: [.205, .449, .037, -.09], cut: 1 },
   sg: { muzzle: [-.522, .015], optic: [.041, .02], stock: [.2, .42, -.01, -.12] },
   sr: { muzzle: [-.69, .015], optic: [.049, .02], stock: [.25, .478, .06, -.12] },
   dmr: { muzzle: [-.462, .015], optic: [.049, -.01], grip: [-.01, -.25], stock: [.142, .435, .025, -.105], cut: 1 },
@@ -596,7 +596,7 @@ function applyMods() {
       if (m.hip) w.hip *= m.hip; if (m.adsSpread) w.ads *= m.adsSpread; if (m.adsTime) w.adsTime *= m.adsTime; if (m.move) w.move *= m.move;
       if (m.reload) w.reload *= m.reload; if (m.mag) w.mag = m.mag; if (m.fov) w.fov += m.fov; if (m.setFov) w.fov = m.setFov; if (m.scope !== undefined) w.scope = m.scope; if (m.adsZ) w.adsZ = m.adsZ; if (m.quiet) w.quiet = 1; }
     const o = modsOf(k).optic;  // the sight line follows whatever is mounted
-    if (o && (k === 'pistol' ? o === 'dot' : k !== 'sr' && MODS[k].some(sl => sl[0] === 'optic' && sl[2].some(x => x[0] === o)))) w.sight = FIT[k].optic[0] + (k === 'pistol' ? .022 : o === 'holo' ? .046 : .028);
+    if (o && (k === 'pistol' ? o === 'dot' : k !== 'sr' && MODS[k].some(sl => sl[0] === 'optic' && sl[2].some(x => x[0] === o)))) w.sight = FIT[k].optic[0] + (k === 'pistol' ? .022 : .028);
     w.hip = +w.hip.toFixed(2); w.ads = +w.ads.toFixed(2); if (tierOf(k)) w.mag = Math.round(w.mag * (1 + .25 * tierOf(k))); W[k] = w;
   }
 }
@@ -741,14 +741,7 @@ function dressGun(g, k) {
   const box = (w, h, d, x, y, z, mt = attMt.dark, rx) => add(new THREE.BoxGeometry(w, h, d), mt, x, y, z, rx);
   const rod = (r, len, x, y, z, mt = attMt.dark, n = 12) => add(new THREE.CylinderGeometry(r, r, len, n), mt, x, y, z, Math.PI / 2);
   const small = k === 'pistol';
-  if (k === 'ar' && !M0.optic && ATT.holo) {  // flip-up irons: the file only had optics
-    add(new THREE.TorusGeometry(.0065, .0022, 8, 18), attMt.body, 0, .064, .1); box(.012, .022, .012, 0, .047, .1);
-    box(.004, .028, .004, 0, .05, -.22); box(.018, .008, .012, 0, .039, -.22);
-  }
-
-  const model = (a, y, z, s = 1) => ATT[a].map(({ g: geo, mt }) => { const b = add(geo, mt, 0, y, z); b.scale.setScalar(s); return b; });
-  if (M0.muzzle === 'supp' && ATT.supp) { const [z, y] = F.muzzle, s = small ? .55 : 1; model('supp', y, z, s); u.tip = z - .29 * s; }
-  else if (M0.muzzle) {
+  if (M0.muzzle) {
     const [z, y] = F.muzzle, r = small ? .7 : 1; hide('flash_hider', 'suppressor');
     if (M0.muzzle === 'supp') { const len = small ? .11 : .16; rod(.019 * r, len, 0, y, z - len / 2); rod(.021 * r, .012, 0, y, z - .007, attMt.body); u.tip = z - len; }
     else { const len = small ? .035 : .075, choke = M0.muzzle === 'choke'; rod((choke ? .0135 : .015) * r, len, 0, y, z - len / 2, attMt.body, choke ? 14 : 8);
@@ -758,11 +751,6 @@ function dressGun(g, k) {
   if (M0.optic && k === 'sr') {  // scopes only: swap the whole tube, or stretch the stock one
     if (M0.optic === 'x10') { const sc = part('scope'); if (sc) { rod(.03, .07, .004, .098, -.25, attMt.body, 16); rod(.022, .04, .004, .098, .21, attMt.body, 14); } }
     else { hide('scope'); rod(.015, .16, 0, .083, .02, attMt.body, 14); rod(.02, .035, 0, .083, -.07); rod(.019, .028, 0, .083, .1); for (const z of [-.02, .06]) box(.012, .026, .016, 0, .06, z); }
-  } else if (M0.optic === 'holo' && !small && ATT.holo) {
-    hide('rear_sight', 'front_sight', 'scope', 'glass');
-    const [ry, z] = F.optic, first = g.children.length;
-    model('holo', ry, z); add(new THREE.CircleGeometry(.0011, 12), new THREE.MeshBasicMaterial({ color: 0xff2a2a }), 0, ry + .046, z + .005);
-    if (u.cover) for (const m of g.children.slice(first)) { m.position.sub(u.cover.userData.base); u.cover.add(m); }
   } else if (M0.optic) {
     hide('rear_sight', 'front_sight', 'scope', 'glass');
     const [ry, z] = F.optic, first = g.children.length;
@@ -813,23 +801,14 @@ function dressGun(g, k) {
   }
 }
 // first-person views that are a downloaded file as it is (arms, hands, gun, reload animation)
-//   ak47.glb © DavidFalke, CC BY 4.0 · ar15.glb © TheParaziT, CC BY 4.0
+//   ak47.glb © DavidFalke, CC BY 4.0 · ar15.glb © TheParaziT, CC BY 4.0 · honeybadger.glb © D_U, CC BY 4.0
 // at: rotation about Y and offset that put the grip at z .1 and the bore at y .015; hip/ads: where the gun group sits
 const rigs = {}, RIGS = {
   ak: { file: 'ak47.glb', s: .0095, ry: Math.PI / 2, at: [0, .015 - 13.65 * .0095, .1 + 28.5 * .0095], gun: 'bn_AK_Grip_05', hip: [.12, -.14, -.27], ads: [0, -.063, -.11], muzzle: 0 },
-  ar: { file: 'ar15.glb', s: .48, ry: Math.PI, at: [-.163 * .48, .015 - 3.384 * .48, .1 + .74 * .48], gun: 'body_0160', hip: [.085, -.135, -.27], ads: [0, -.064, -.17], off: ['scope_0169', 'scope_2_0168', 'silencer_0170'], muzzle: 0, clip: 'Reload', empty: 'Full_Reload' },
+  ar: { file: 'ar15.glb', s: .48, ry: Math.PI, at: [-.163 * .48, .015 - 3.384 * .48, .1 + .74 * .48], gun: 'body_0160', hip: [.085, -.135, -.27], ads: [0, -.093, -.27], swap: true, muzzle: 0, clip: 'Reload', empty: 'Full_Reload' },
 };
-// the files' own guns also serve the menu, wall, third-person and preview models; the holo sight and suppressor come off
-// the rifle and become attachments for every gun
-const ATT = {};
-const PART = [[/scope_0169/, '+holo'], [/silencer/, '+supp'], [/scope|mag_2|magazin1/, null], [/mag_0171|AK_magazin/, 'magazine'], [/stock/, 'stock'], [/bolt_0167|AK_receiver/, 'bolt']];
-const ATT_AT = { holo: [-.003, .037, -.011], supp: [-.0015, .0145, -.35] };  // base of the sight, back face of the can (rifle space)
-// the sight's lens is opaque in the file: drop the triangles that fill its window
-function openWindow(g) {
-  const p = g.attributes.position, ix = g.index.array, left = [], mid = (t, c) => (p.array[ix[t] * 3 + c] + p.array[ix[t + 1] * 3 + c] + p.array[ix[t + 2] * 3 + c]) / 3;
-  for (let t = 0; t < ix.length; t += 3) if (!(Math.abs(mid(t, 0)) < .015 && Math.abs(mid(t, 1) - .046) < .012)) left.push(ix[t], ix[t + 1], ix[t + 2]);
-  g.setIndex(left);
-}
+// the files' own guns also serve the menu, wall, third-person and preview models
+const PART = [[/scope|mag_2|magazin1/, null], [/AK_magazin/, 'magazine'], [/stock/, 'stock'], [/AK_receiver/, 'bolt']];
 function bakeGun(k, rig) {
   const hold = new THREE.Group(), parts = {}, plain = new Map();
   const still = m => { if (!plain.has(m)) { const c = m.clone(); c.skinning = false; c.vertexTangents = false; c.vertexColors = false; plain.set(m, c); } return plain.get(m); };  /* r128: skinning, tangent or vertex-colour flags without those attributes render black */ hold.add(rig.root); hold.updateMatrixWorld(true);
@@ -840,12 +819,7 @@ function bakeGun(k, rig) {
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(src.attributes.position, i); o.boneTransform(i, v); o.localToWorld(v).toArray(pos, i * 3);
       let best = 0, bw = -1; for (let c = 0; c < 4; c++) { const w = src.attributes.skinWeight.array[i * 4 + c]; if (w > bw) { bw = w; best = src.attributes.skinIndex.array[i * 4 + c]; } }
       names.push(o.skeleton.bones[best].name); }
-    let ix = src.index.array; const by = {};
-    if (k === 'ar') {  // the magnifier's mount stays behind on the receiver: cut it out of the rifle itself
-      const mid = (t, c) => (pos[ix[t] * 3 + c] + pos[ix[t + 1] * 3 + c] + pos[ix[t + 2] * 3 + c]) / 3, left = [];
-      for (let t = 0; t < ix.length; t += 3) if (!(o.material.name === 'texture_set_2' && names[ix[t]] === 'body_0160' && mid(t, 1) > .0385 && mid(t, 2) > .02 && mid(t, 2) < .2)) left.push(ix[t], ix[t + 1], ix[t + 2]);
-      src.setIndex(left); ix = src.index.array;
-    }
+    const ix = src.index.array, by = {};
     for (let t = 0; t < ix.length; t += 3) { const rule = PART.find(q => q[0].test(names[ix[t]])), name = rule ? rule[1] : 'receiver'; if (name) (by[name] = by[name] || []).push(ix[t], ix[t + 1], ix[t + 2]); }
     for (const [name, list] of Object.entries(by)) {
       const used = new Map(), idx = list.map(i => { if (!used.has(i)) used.set(i, used.size); return used.get(i); }), g = new THREE.BufferGeometry();
@@ -854,16 +828,77 @@ function bakeGun(k, rig) {
     }
   });
   hold.remove(rig.root);
-  const out = [];
-  for (const [name, list] of Object.entries(parts)) for (const { g, mt } of list) {
-    if (name[0] === '+') { if (k !== 'ar') continue; const a = name.slice(1); g.translate(...ATT_AT[a].map(x => -x)); if (a === 'holo') openWindow(g); (ATT[a] = ATT[a] || []).push({ g, mt }); continue; }
-    g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()), z0 = g.boundingBox.min.z; g.translate(-c.x, -c.y, -c.z);
-    out.push({ n: name, g, mt, c, z0 });
+  setGeo(k, Object.entries(parts).flatMap(([name, list]) => list.map(p => ({ name, ...p }))));
+}
+function setGeo(k, list) {  // centre each part on itself, as the built-in guns are stored
+  GEO[k] = list.map(({ name, g, mt }) => { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()), z0 = g.boundingBox.min.z; g.translate(-c.x, -c.y, -c.z); return { n: name, g, mt, c, z0 }; });
+}
+// honeybadger.glb © D_U, CC BY 4.0: the rifle itself; ar15.glb only supplies the arms and reload motion.
+// Its untextured colours go into vertex colours, so each moving part is a single mesh. Spare mags and loose rounds are skipped.
+const HB_PART = [[/mag_empty/, 'magazine'], [/30rnd|300blk/, null], [/bolt_4/, 'bolt'], [/charging/, 'charging'], [/stock/, 'stock'], [/silencer/, 'suppressor'], [/iron_sights/, 'rear_sight']];
+function loadBadger(done, fail) {
+  new THREE.GLTFLoader().load('honeybadger.glb', file => {
+    const hold = new THREE.Group(), by = {}, mt = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .35, roughness: .6 });
+    hold.add(file.scene); hold.scale.setScalar(.12); hold.rotation.y = Math.PI / 2; hold.position.set(0, .015 - .22 * .12, -.073); hold.updateMatrixWorld(true);
+    file.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const rule = HB_PART.find(q => q[0].test(o.parent.name)), name = rule ? rule[1] : 'receiver'; if (!name) return;
+      const g = o.geometry.toNonIndexed().applyMatrix4(o.matrixWorld), c = o.material.color.clone().multiplyScalar(1.5).addScalar(.02), p = by[name] || (by[name] = [[], [], []]);
+      const n = g.attributes.position.count;
+      for (let i = 0; i < n; i++) { for (let a = 0; a < 3; a++) { p[0].push(g.attributes.position.array[i * 3 + a]); p[1].push(g.attributes.normal.array[i * 3 + a]); } p[2].push(c.r, c.g, c.b); }
+    });
+    setGeo('ar', Object.entries(by).map(([name, p]) => { const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((a, i) => g.setAttribute(a, new THREE.Float32BufferAttribute(p[i], 3))); return { name, g, mt }; }));
+    done();
+  }, undefined, fail);
+}
+// Every hand in the game is the rifle rig's arm, frozen in its grip pose. ARMS.r / .l are kept relative to that hand's
+// middle knuckle; .w is the right arm mirrored, for a left hand wrapped round a grip.
+const ARMS = {};
+function bakeArms(rig) {
+  const hold = new THREE.Group(); hold.add(rig.root); hold.updateMatrixWorld(true);
+  const knuckle = s => rig.root.getObjectByName(s === 'r' ? 'middle_01_r_077' : 'middle_01_l_029').getWorldPosition(new V3());
+  for (const side of ['r', 'l']) {
+    const top = rig.root.getObjectByName(side === 'r' ? 'upperarm_r_058' : 'upperarm_l_012'), mine = new Set(); top.traverse(o => mine.add(o.name));
+    const k = knuckle(side), list = [];
+    rig.root.traverse(o => {
+      if (!o.isSkinnedMesh || !/Manny/.test(o.material.name)) return;
+      o.skeleton.update();
+      const src = o.geometry, at = src.attributes, v = new V3(), used = new Map(), pos = [], uv = [], idx = [], ix = src.index.array;
+      const on = i => { let best = 0, bw = -1; for (let c = 0; c < 4; c++) if (at.skinWeight.array[i * 4 + c] > bw) { bw = at.skinWeight.array[i * 4 + c]; best = at.skinIndex.array[i * 4 + c]; } return mine.has(o.skeleton.bones[best].name); };
+      for (let t = 0; t < ix.length; t += 3) { if (!on(ix[t])) continue;
+        for (let c = 0; c < 3; c++) { const i = ix[t + c]; if (!used.has(i)) { used.set(i, used.size); v.fromBufferAttribute(at.position, i); o.boneTransform(i, v); o.localToWorld(v).sub(k); pos.push(v.x, v.y, v.z); uv.push(at.uv.getX(i), at.uv.getY(i)); } idx.push(used.get(i)); } }
+      if (!idx.length) return;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const mt = o.material.clone(); mt.skinning = mt.vertexTangents = mt.vertexColors = false; list.push({ g, mt });
+    });
+    ARMS[side] = { list, at: k };
   }
-  GEO[k] = out;
+  ARMS.w = { at: ARMS.l.at, list: ARMS.r.list.map(({ g, mt }) => { const m = g.clone().scale(-1, 1, 1), a = m.index.array; for (let t = 0; t < a.length; t += 3) [a[t], a[t + 1]] = [a[t + 1], a[t]]; m.computeVertexNormals(); return { g: m, mt }; }) };
+  hold.remove(rig.root);
+}
+const armGroup = side => { const h = new THREE.Group(); for (const { g, mt } of ARMS[side].list) { const m = new THREE.Mesh(g, mt); m.frustumCulled = false; h.add(m); } return h; };
+// stand-in for makeHand: the same spot on each gun, measured from where the rifle's own hands sit
+function armHand(side, x, y, z) {
+  const h = armGroup(side), ref = HANDS.ar[side === 'r' ? 0 : 1];  // 'w' and 'l' share the left reference
+  h.position.copy(ARMS[side].at).sub(new V3(...ref)).add(new V3(x, y, z)); h.userData.home = h.position.clone(); return h;
+}
+// the AK file keeps its reload motion, but its hands are swapped for ours, riding on its wrist bones
+function akArms() {
+  const rig = rigs.ak; if (!rig || !ARMS.r || rig.armed) return; rig.armed = true;
+  rig.play(false); rig.mixer.setTime(0);
+  rig.root.traverse(o => { if (o.isMesh && o.material.name === 'lambert1') o.visible = false; });
+  const hold = new THREE.Group(); hold.add(rig.root); hold.updateMatrixWorld(true);
+  const at = o => rig.root.worldToLocal(o.getWorldPosition(new V3()));
+  const list = [['r', 'bn_middle_r_001_024'], ['l', 'bn_middle_l_001_045']].map(([side, name]) => {
+    const h = armGroup(side), palm = rig.root.getObjectByName(name), from = at(palm);
+    h.scale.setScalar(1 / rig.s); h.rotation.y = -rig.ry; h.position.copy(from); rig.root.add(h); return { h, palm };
+  });
+  // only the hand's travel is copied: taking its rotation too swings our long forearm across the screen
+  rig.follow = () => { rig.root.updateWorldMatrix(true, true); for (const { h, palm } of list) h.position.copy(at(palm)); };
+  hold.remove(rig.root);
 }
 function loadRigs() {
-  for (const [k, c] of Object.entries(RIGS)) new THREE.GLTFLoader().load(c.file, file => {
+  for (const [k, c] of Object.entries(RIGS)) { const fail = () => toast(`${W[k].name} 파일을 불러오지 못했습니다`); new THREE.GLTFLoader().load(c.file, file => {
     const root = new THREE.Group(), sc = file.scene; root.add(sc); root.scale.setScalar(c.s); root.rotation.y = c.ry; root.position.fromArray(c.at);
     const mats = new Set();
     sc.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; 
@@ -873,17 +908,25 @@ function loadRigs() {
       const next = named(empty && c.empty ? c.empty : c.clip); if (next === rig.now) return; mixer.stopAllAction(); mixer.clipAction(next).play(); rig.now = next; rig.dur = next.duration; } };
     rig.play(false); mixer.setTime(0);
     rigs[k] = Object.assign(rig, { bone: sc.getObjectByName(c.gun), mats });
-    bakeGun(k, rigs[k]);
-    equip(); if (rackRefresh) rackRefresh(); if (gsRefresh) gsRefresh();
-  }, undefined, () => toast(`${W[k].name} 파일을 불러오지 못했습니다`));
+    if (c.swap) bakeArms(rig);
+    const show = () => { akArms(); equip(); if (rackRefresh) rackRefresh(); if (gsRefresh) gsRefresh(); };
+    if (c.swap) { delete rigs[k]; loadBadger(() => { rigs[k] = rig; show(); }, fail); } else { bakeGun(k, rig); show(); }
+  }, undefined, fail); }
 }
+const SWAP_BONE = { magazine: 'mag_0171', bolt: 'bolt_0167', charging: 'charging_handle_0172' };
 function useRig(g, rig, tier) {  // swap the built-in view for the file; attachments ride on the file's gun bone
-  const { root, mixer, bone, mats } = rig; rig.play(false); mixer.setTime(0);
-  for (const o of [...bone.children]) if (o.userData.att) bone.remove(o);
+  const { root, mixer, bone, mats, swap } = rig, u = g.userData; rig.play(false); mixer.setTime(0);
+  const bones = swap ? [bone, ...[...Object.values(SWAP_BONE), 'mag_2_0175'].map(n => root.getObjectByName(n))] : [bone];
+  for (const b of bones) for (const o of [...b.children]) if (o.userData.att) b.remove(o);
+  const own = swap ? g.children.filter(o => o.isMesh && !o.userData.att && o !== u.flash) : [];  // our gun stays, riding the file's bones
   const atts = g.children.filter(o => o.userData.att);
-  for (const o of g.children) if (o.isMesh && !o.userData.att) o.visible = false;
+  if (!swap) for (const o of g.children) if (o.isMesh && !o.userData.att) o.visible = false;
   g.add(root); for (const o of atts) if (o.position.z < -.3) o.position.z += rig.muzzle;  // muzzle devices: this barrel ends elsewhere
   g.updateMatrixWorld(true); for (const o of atts) bone.attach(o);
+  for (const o of own) { o.userData.att = true; const to = SWAP_BONE[o.userData.part];
+    (to ? root.getObjectByName(to) : bone).attach(o);
+    if (o.userData.part === 'magazine') root.getObjectByName('mag_2_0175').add(o.clone()); }  // the fresh magazine in the reload
+  delete u.mag; delete u.bolt;  // the clip moves these now
   for (const m of mats) { m.emissive.setHex([0, 0x2a7bff, 0x9a3dff, 0xff3a5a, 0xffb020][tier]); m.emissiveIntensity = tier ? .22 + .07 * tier : 1; }
   g.userData.rig = rig;
 }
@@ -907,10 +950,11 @@ function makeGun(k, oneHand, bare) {
   if (!bare && tierOf(k)) { const glow = [0, 0x2a7bff, 0x9a3dff, 0xff3a5a, 0xffb020][tierOf(k)];
     g.traverse(o => { if (o.isMesh && o.material.emissive) { o.material = o.material.clone(); o.material.emissive.setHex(glow); o.material.emissiveIntensity = .22 + .07 * tierOf(k); } }); }
   const file = !bare && rigs[k];
-  if (!bare && !file) { u.rh = makeHand(...rh, .18, -.38, true); g.add(u.rh); }
+  if (!bare && !file) { u.rh = ARMS.r ? armHand('r', ...rh) : makeHand(...rh, .18, -.38, true); g.add(u.rh); }
   if (lh && !oneHand && !bare && !file) { const onGrip = modsOf(k).grip === 'vert' && !!FIT[k] && !!FIT[k].grip;
-    u.lh = makeHand(...lh, -.36, -.4, k === 'pistol' || onGrip);
-    if (k !== 'pistol' && !onGrip) {  // seat the palm against whatever is above it, so each gun's fore-end is actually held
+    const wrap = k === 'pistol' || onGrip;
+    u.lh = ARMS.l ? armHand(wrap ? 'w' : 'l', ...lh) : makeHand(...lh, -.36, -.4, wrap);
+    if (!ARMS.l && !wrap) {  // seat the palm against whatever is above it, so each gun's fore-end is actually held
       g.updateMatrixWorld(true); const solid = g.children.filter(o => o.isMesh && o !== u.mag && !o.userData.att && o.visible), up = new THREE.Raycaster(); let low = Infinity;
       for (const dx of [-.012, 0, .012]) for (const dz of [-.025, -.008, .008, .025]) {  // several rays: one alone can slip through a rail slot
         up.set(new V3(dx, -.3, lh[2] + dz), new V3(0, 1, 0)); const hit = up.intersectObjects(solid, false)[0]; if (hit) low = Math.min(low, hit.point.y); }
@@ -2109,7 +2153,7 @@ function updateVM(dt) {
     if (u.rig && u.rig.lift && p >= 0) { const e = band(p, 0, .15) * (1 - band(p, .82, 1)); x += u.rig.lift[0] * e; y += u.rig.lift[1] * e; z += u.rig.lift[2] * e; }  // bring the hands into view
     g.position.set(x, y, z); g.rotation.set(rx, ry, rz);
     if (u.rig) u.rig.play(p >= 0 && P.rlEmpty); if (u.rig) u.rig.mixer.setTime(p >= 0 ? p * u.rig.dur * .999 : 0);
-    if (u.rig && u.rig.off) for (const n of u.rig.off) u.rig.root.getObjectByName(n).scale.setScalar(.001);
+    if (u.rig && u.rig.follow) u.rig.follow();
     const A = p >= 0 && !ak && !u.rig && ANIM[k];
     if (A) {
       let t = p, tp = p;  // tp drives the pump and the hand on it: no rack unless the shotgun ran dry
