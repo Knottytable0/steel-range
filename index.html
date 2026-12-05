@@ -203,7 +203,7 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
 <label><input type="radio" name="prim" value="lmg"><span>M249</span></label>
 <label><input type="radio" name="prim" value="ak"><span>AK-47</span></label>
 </div>
-<p class="note">AK-47 모델·재장전 동작 © DavidFalke (sketchfab.com/davidfalke), CC BY 4.0<br>돌격소총 1인칭 모델·재장전 동작 © Stavich (sketchfab.com/wichowiczs), CC BY-NC 4.0 (비상업용)</p>
+<p class="note">AK-47 모델·재장전 동작 © DavidFalke (sketchfab.com/davidfalke), CC BY 4.0<br>돌격소총 1인칭 모델·팔·재장전 동작 © TheParaziT (sketchfab.com/TheParaziT), CC BY 4.0</p>
 <label class="chk" id="akl"><input type="checkbox" id="ak"><span>샷건 양손 착용<br><span class="note">좌클릭=양손 번갈아 사격, 우클릭=두 총을 가운데로 모아 조준. 달리면서 쏠 수 있지만 탄이 크게 퍼짐.</span></span></label>
 <label class="chk"><input type="checkbox" id="akp"><span>권총 양손 착용<br><span class="note">2번 무기. 좌클릭=양손 번갈아 사격, 우클릭=모아 조준. 달리면서 사격 가능.</span></span></label>
 <p class="note">보조무기: 권총 · 투척 칼 2개</p>
@@ -802,34 +802,28 @@ function dressGun(g, k) {
   }
 }
 // first-person views that are a downloaded file as it is (arms, hands, gun, reload animation)
-//   ak47.glb © DavidFalke, CC BY 4.0 · m4.glb © Stavich, CC BY-NC 4.0 (non-commercial only)
+//   ak47.glb © DavidFalke, CC BY 4.0 · ar15.glb © TheParaziT, CC BY 4.0
 // at: rotation about Y and offset that put the grip at z .1 and the bore at y .015; hip/ads: where the gun group sits
 const rigs = {}, RIGS = {
   ak: { file: 'ak47.glb', s: .0095, ry: Math.PI / 2, at: [0, .015 - 13.65 * .0095, .1 + 28.5 * .0095], gun: 'bn_AK_Grip_05', hip: [.12, -.14, -.27], ads: [0, -.063, -.11], muzzle: 0 },
-  ar: { file: 'm4.glb', s: .0095, ry: Math.PI, at: [-9.04 * .0095, .015 - 151.15 * .0095, .1 + 40 * .0095], gun: 'PistolGrip_066', lift: [0, .06, -.08], hip: [.1, -.18, -.34], ads: [0, -.0967, -.2], muzzle: -.041,
-    keep: o => /^(SkinMaterial|Material$|Base|M4|L85)/.test(o.material.name) && o.name !== 'Object_178' },  // the file is a whole soldier: arms, coat sleeves and rifle only
+  ar: { file: 'ar15.glb', s: .48, ry: Math.PI, at: [-.163 * .48, .015 - 3.384 * .48, .1 + .74 * .48], gun: 'body_0160', hip: [.085, -.135, -.27], ads: [.003, -.083, -.2], dot: [-.003, .083, .01], flip: 'scope_2_0168', muzzle: -.23, tip: -.64, clip: 'Reload', empty: 'Full_Reload' },
 };
 function loadRigs() {
   for (const [k, c] of Object.entries(RIGS)) new THREE.GLTFLoader().load(c.file, file => {
     const root = new THREE.Group(), sc = file.scene; root.add(sc); root.scale.setScalar(c.s); root.rotation.y = c.ry; root.position.fromArray(c.at);
     const mats = new Set();
-    sc.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; if (c.keep && !c.keep(o)) { o.visible = false; return; }
-      if (c.keep && /Skin|^Material$/.test(o.material.name)) armsOnly(o);
-      const m = o.material; if (m.map) m.map.encoding = THREE.LinearEncoding; else if (!/Skin|^Material$/.test(m.name)) { m.metalness = .5; mats.add(m); } });
-    const mixer = new THREE.AnimationMixer(sc); mixer.clipAction(file.animations[0]).play(); mixer.setTime(0);
-    rigs[k] = { ...c, root, mixer, dur: file.animations[0].duration, bone: sc.getObjectByName(c.gun), mats };
+    sc.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; 
+      const m = o.material; if (m.map) m.map.encoding = THREE.LinearEncoding; else if (!/Manny/.test(m.name)) m.metalness = .5; if (!/Manny/.test(m.name)) mats.add(m); });
+    const mixer = new THREE.AnimationMixer(sc), named = n => (n && THREE.AnimationClip.findByName(file.animations, n)) || file.animations[0];
+    const rig = { ...c, root, mixer, play(empty) {  // pick the tactical or the empty-magazine reload
+      const next = named(empty && c.empty ? c.empty : c.clip); if (next === rig.now) return; mixer.stopAllAction(); mixer.clipAction(next).play(); rig.now = next; rig.dur = next.duration; } };
+    rig.play(false); mixer.setTime(0);
+    rigs[k] = Object.assign(rig, { bone: sc.getObjectByName(c.gun), mats });
     equip();
   }, undefined, () => toast(`${W[k].name} 파일을 불러오지 못했습니다`));
 }
-// keep only the triangles that hang from arm, hand and finger bones: the file's torso would sit in the camera
-function armsOnly(mesh) {
-  const g = mesh.geometry, j = g.attributes.skinIndex, w = g.attributes.skinWeight, ix = g.index.array, out = [];
-  const arm = i => { let best = 0; for (let k = 1; k < 4; k++) if (w.array[i * 4 + k] > w.array[i * 4 + best]) best = k; return /^(Upperarm|Lowerarm|Hand|F\d)/.test(mesh.skeleton.bones[j.array[i * 4 + best]].name); };
-  for (let t = 0; t < ix.length; t += 3) if (arm(ix[t]) && arm(ix[t + 1]) && arm(ix[t + 2])) out.push(ix[t], ix[t + 1], ix[t + 2]);
-  g.setIndex(out);
-}
 function useRig(g, rig, tier) {  // swap the built-in view for the file; attachments ride on the file's gun bone
-  const { root, mixer, bone, mats } = rig; mixer.setTime(0);
+  const { root, mixer, bone, mats } = rig; rig.play(false); mixer.setTime(0);
   for (const o of [...bone.children]) if (o.userData.att) bone.remove(o);
   const atts = g.children.filter(o => o.userData.att);
   for (const o of g.children) if (o.isMesh && !o.userData.att) o.visible = false;
@@ -837,6 +831,7 @@ function useRig(g, rig, tier) {  // swap the built-in view for the file; attachm
   g.updateMatrixWorld(true); for (const o of atts) bone.attach(o);
   for (const m of mats) { m.emissive.setHex([0, 0x2a7bff, 0x9a3dff, 0xff3a5a, 0xffb020][tier]); m.emissiveIntensity = tier ? .22 + .07 * tier : 1; }
   g.userData.rig = rig;
+  if (rig.dot) { const d = new THREE.Mesh(new THREE.CircleGeometry(.0011, 12), new THREE.MeshBasicMaterial({ color: 0xff2a2a, depthTest: false })); d.position.fromArray(rig.dot); d.renderOrder = 9; g.add(d); g.userData.dot = d; }
 }
 function makeGun(k, oneHand, bare) {
   const g = new THREE.Group(), D = metal(0x2a2d30), u = g.userData;
@@ -868,7 +863,7 @@ function makeGun(k, oneHand, bare) {
       if (low < Infinity) u.lh.position.y = u.lh.userData.home.y = low + .012;
     }
     g.add(u.lh); }
-  u.muzzle = new V3(0, .015, mz);
+  u.muzzle = new V3(0, .015, file && file.tip || mz);
   const f = new THREE.Mesh(new THREE.PlaneGeometry(.12, .12), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
   f.position.copy(u.muzzle); g.add(f); u.flash = f; if (file) { f.visible = false; useRig(g, file, tierOf(k)); f.visible = true; } return g;
 }
@@ -1997,7 +1992,7 @@ function updateVM(dt) {
   if (p >= 0) {  // reload sound beats: mag out, mag seated, bolt/slide/charging handle, each shell
     const n = Math.max(1, P.rlN || 1), beats = ak ? [[.16, 'out'], [.74, 'in']]
       : k === 'sg' ? [...Array(n)].map((_, i) => [.12 + .68 * (i + .7) / n, 'shell']).concat(P.rlEmpty ? [[.9, 'rack']] : [])
-      : { lmg: [[.12, 'lift'], [.33, 'out'], [.62, 'in'], [.77, 'home'], [.86, 'pull']], ak: [[.39, 'out'], [.64, 'in'], [.84, 'pull'], [.9, 'home']], ar: [[.28, 'out'], [.62, 'in'], [.68, 'home'], [.86, 'lift']], dmr: [[.14, 'out'], [.66, 'in'], [.77, 'pull'], [.8, 'home']],
+      : { lmg: [[.12, 'lift'], [.33, 'out'], [.62, 'in'], [.77, 'home'], [.86, 'pull']], ak: [[.39, 'out'], [.64, 'in'], [.84, 'pull'], [.9, 'home']], ar: P.rlEmpty ? [[.36, 'out'], [.58, 'in'], [.72, 'lift']] : [[.38, 'out'], [.72, 'in'], [.8, 'home']], dmr: [[.14, 'out'], [.66, 'in'], [.77, 'pull'], [.8, 'home']],
           sr: [[.17, 'lift'], [.29, 'pull'], [.35, 'out'], [.65, 'in'], [.8, 'home'], [.85, 'lock']], pistol: [[.13, 'out'], [.58, 'in'], [.76, 'slide']] }[k] || [];
     for (const [e, t] of beats) if (P.rlP < e && p >= e) { snd('reload', .8); kick(t); }
     P.rlP = p;
@@ -2059,7 +2054,9 @@ function updateVM(dt) {
     const [qx, qy, qz, qa, qb, qc] = REC.at; x += qx * side; y += qy; z += qz; rx += qa; ry += qb * side; rz += qc * side;      // firing recoil
     if (u.rig && u.rig.lift && p >= 0) { const e = band(p, 0, .15) * (1 - band(p, .82, 1)); x += u.rig.lift[0] * e; y += u.rig.lift[1] * e; z += u.rig.lift[2] * e; }  // bring the hands into view
     g.position.set(x, y, z); g.rotation.set(rx, ry, rz);
-    if (u.rig) u.rig.mixer.setTime(p >= 0 ? p * u.rig.dur * .999 : 0);
+    if (u.rig) u.rig.play(p >= 0 && P.rlEmpty); if (u.rig) u.rig.mixer.setTime(p >= 0 ? p * u.rig.dur * .999 : 0);
+    if (u.rig && u.rig.flip) u.rig.root.getObjectByName(u.rig.flip).scale.setScalar(P.ads > .5 ? .001 : 1);  // the magnifier would fill the sight picture: fold it away while aiming
+    if (u.dot) u.dot.visible = P.ads > .85 && p < 0;
     const A = p >= 0 && !ak && !u.rig && ANIM[k];
     if (A) {
       let t = p, tp = p;  // tp drives the pump and the hand on it: no rack unless the shotgun ran dry
