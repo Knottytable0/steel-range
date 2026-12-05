@@ -173,9 +173,9 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
 <main>
 <section class="tab" id="t-play" role="tabpanel">
 <h2>맵 선택</h2>
-<div class="pills cards" id="maps"><label><input type="radio" name="map" value="yard"><span><b>컨테이너 야드</b><small>좁은 컨테이너 사이 근접전</small></span></label><label><input type="radio" name="map" value="depot"><span><b>물류 창고</b><small>어두운 실내, 선반 골목</small></span></label><label><input type="radio" name="map" value="range"><span><b>훈련장</b><small>넓은 야외, 장거리 사격</small></span></label><label><input type="radio" name="map" value="lab"><span><b>실험실</b><small>봇 없음, 10·20·30m 표적</small></span></label></div>
+<div class="pills cards" id="maps"><label><input type="radio" name="map" value="district"><span><b>기동 훈련 지구</b><small>대형 3라인: 원거리·중거리·근거리, 벽타기와 지붕 점프</small></span></label><label><input type="radio" name="map" value="yard"><span><b>컨테이너 야드</b><small>좁은 컨테이너 사이 근접전</small></span></label><label><input type="radio" name="map" value="depot"><span><b>물류 창고</b><small>어두운 실내, 선반 골목</small></span></label><label><input type="radio" name="map" value="range"><span><b>훈련장</b><small>넓은 야외, 장거리 사격</small></span></label><label><input type="radio" name="map" value="lab"><span><b>실험실</b><small>봇 없음, 10·20·30m 표적</small></span></label></div>
 <p class="note" id="mapnote" hidden></p>
-<p class="note">혼자 하면 봇 6명이 돌아다니며 반격합니다. 친구와 하려면 '친구 대전'에서 방을 만드세요.</p>
+<p class="note">혼자 하면 봇(6~10명)이 돌아다니며 반격합니다. 친구와 하려면 '친구 대전'에서 방을 만드세요.</p>
 <p class="note" id="touch" hidden>이 게임은 키보드와 마우스가 필요합니다.</p>
 </section>
 <section class="tab" id="t-gear" role="tabpanel" hidden>
@@ -441,6 +441,38 @@ function applyGfx() {
   for (const o of MAP.children) if (o.userData.floor) o.material.bumpMap = on ? o.material.map : null;
   for (const sc of [scene, vmScene]) sc.traverse(o => { if (o.material) o.material.needsUpdate = true; });  // shaders depend on tone mapping, env and maps
 }
+// three lanes, built around the movement: ledges up to 2.7 m climb, 1.0-1.1 m boxes slide over, 4 m roof gaps jump
+// mirrored north/south so neither end has the better side
+MAPS.district = { name: '기동 훈련 지구', half: 45, sky: 0x9db8c8, fog: [70, 190], sun: 1.2, hemi: .75, bots: 10, build() {
+  floorOf(92, (x, w, h) => { x.fillStyle = '#5a5c5b'; x.fillRect(0, 0, w, h); x.strokeStyle = '#4b4d4c'; x.lineWidth = 2; x.strokeRect(0, 0, w, h); grime(x, w, h, 400, .12); }, 23);
+  walls(45, 45, 6, mats.wall);
+  const both = (x, z, w, d, h, m) => { addBox(x, z, w, d, h, m); addBox(x, -z, w, d, h, m); };
+  // lane dividers: three wide openings, two low sills to slide over
+  for (const x of [-17.5, 17.5]) {
+    [[39, 12], [22, 10], [8, 10]].forEach(([z, d]) => both(x, z, 1, d, 4.5, mats.brick));
+    both(x, 15, 1, 4, 1.05, mats.con);
+  }
+  // west: long range, 90 m of sight with a perch at each end
+  both(-32, 39, 12, 6, 2.4, mats.con); both(-24.7, 39, 2.6, 4, 1.2, mats.crate); both(-32, 36.3, 4, .6, 3.3, mats.con);
+  [[-37, 23, 7], [-25, 12, 7], [-40, 7, 5]].forEach(([x, z, w]) => both(x, z, w, .8, 1.05, mats.con));
+  addBox(-31, 0, 6, .8, 1.05, mats.con); both(-22, 27, 2, 2, 1.2, mats.crate); both(-42, 15, 2.4, 3, 2.4, mats.crate);
+  [20, 0, -20].forEach(z => addBox(-31, z + .9, 26, .15, .02, mats.yellow, false));  // distance marks every 20 m
+  // centre: mid range. stepped tower 1.2 -> 2.4 -> 4.8, table rows for slide chains, containers to hop between
+  addBox(0, 0, 6, 6, 4.8, mats.con);
+  for (const k of [-1, 1]) { addBox(4.5 * k, 0, 3, 4, 2.4, mats.steel); addBox(7.2 * k, 0, 2.4, 3, 1.2, mats.crate);
+    cont(10 * k, 15, false, 1, k < 0 ? 0xa8402e : 0x2f5f8f); cont(10 * k, -15, false, 1, k < 0 ? 0x2f5f8f : 0xa8402e);
+    cont(9 * k, 27, true, 1, 0x3e6e45); cont(9 * k, -27, true, 1, 0xd47a1e); both(5 * k, 38, 3, 1, 1.05, mats.con); }
+  both(0, 10, 8, .9, 1, mats.wood); both(0, 19, 8, .9, 1, mats.wood); both(0, 27, 4, 4, 2.4, mats.con); both(0, 34, 7, 1, 3.4, mats.brick);
+  // east: close quarters. 2.4 m walls double as rooftop paths, with pads 4 m apart to leap between
+  const wall = (x0, x1, z) => both((x0 + x1) / 2, z, x1 - x0, 1, 2.4, mats.wall);
+  wall(21, 26, 26); wall(28.4, 36, 26); wall(38.4, 43, 26); wall(21, 30, 13); wall(32.4, 43, 13);
+  for (const [x0, x1] of [[21, 23.5], [25.9, 38.5], [40.9, 43]]) addBox((x0 + x1) / 2, 0, x1 - x0, 1, 2.4, mats.wall);
+  both(32, 3.2, 1, 5.4, 2.4, mats.wall); both(32, 10.4, 1, 4.2, 2.4, mats.wall); both(32, 16, 1, 5, 2.4, mats.wall); both(32, 23.2, 1, 4.6, 2.4, mats.wall);
+  both(26.5, 19.5, 4, 4, 2.4, mats.steel); both(37.5, 6.5, 4, 4, 2.4, mats.steel);
+  both(38, 19.5, 3.4, .9, 1, mats.wood); both(26, 6.5, 3.4, .9, 1, mats.wood);
+  both(30, 35, 3, 3, 1.2, mats.crate); both(23, 33, 1.6, 4, 1.05, mats.con); both(39, 36, 2.4, 6, 2.4, mats.crate);
+  spawns = [-1, 1].flatMap(k => [[-40, 43], [-22, 43], [-8, 41], [8, 41], [24, 41], [34, 42], [41, 31]].map(([x, z]) => [x, z * k]));
+} };
 function buildMap(id) {
   const m = MAPS[id] || MAPS.range;
   for (const o of [...MAP.children]) { MAP.remove(o); if (o.geometry) o.geometry.dispose(); }
@@ -482,7 +514,7 @@ function makeBot() {
 }
 const randPt = v => v.set((Math.random() - .5) * 2 * (HALF - 2), 0, (Math.random() - .5) * 2 * (HALF - 2));
 function spawnBot(b) {
-  if (net.on || MAPS[S.map] && MAPS[S.map].noBots) { b.dead = true; b.respawn = Infinity; b.g.visible = false; return; }
+  if (net.on || MAPS[S.map] && (MAPS[S.map].noBots || bots.indexOf(b) >= (MAPS[S.map].bots || 6))) { b.dead = true; b.respawn = Infinity; b.g.visible = false; return; }
   let far = spawns.filter(s => Math.hypot(s[0] - P.pos.x, s[1] - P.pos.z) > HALF * .6); if (!far.length) far = spawns;
   const s = far[Math.random() * far.length | 0]; b.pos.set(s[0], 0, s[1]); b.vy = 0;
   b.hp = 100; b.dead = false; b.g.rotation.set(0, 0, 0); b.cd = 1 + Math.random(); randPt(b.tgt); b.g.visible = true;
@@ -932,7 +964,7 @@ function syncMenu() {
   document.querySelectorAll('input[name=adsm]').forEach(i => i.checked = i.value === S.ads);
   document.querySelectorAll('input[name=gfx]').forEach(i => i.checked = i.value === (hq() ? 'high' : 'low'));
   document.querySelectorAll('input[name=map]').forEach(i => i.checked = i.value === S.map); $('akp').checked = !!S.akp;
-  $('mapnote').textContent = { yard: '좁은 컨테이너 사이 근접전. 2단으로 쌓인 컨테이너가 시야를 끊습니다.', depot: '어두운 실내. 높은 선반 줄 사이 골목과 하역장, 사무실.', range: '넓은 야외. 저격소총·DMR 연습용.', lab: '봇 없는 실험실. 10·20·30m 고정 표적으로 총을 시험합니다.' }[S.map];
+  $('mapnote').textContent = { district: '서쪽은 원거리, 가운데는 중거리와 중앙 탑, 동쪽은 근거리 건물과 지붕길. 봇 10명.', yard: '좁은 컨테이너 사이 근접전. 2단으로 쌓인 컨테이너가 시야를 끊습니다.', depot: '어두운 실내. 높은 선반 줄 사이 골목과 하역장, 사무실.', range: '넓은 야외. 저격소총·DMR 연습용.', lab: '봇 없는 실험실. 10·20·30m 고정 표적으로 총을 시험합니다.' }[S.map];
   $('ak').checked = S.akimbo; $('ak').disabled = S.primary !== 'sg'; $('akl').classList.toggle('off', S.primary !== 'sg');
   $('sens').value = S.sens; $('sv').textContent = (+S.sens).toFixed(1); renderStats();
 }
@@ -1489,7 +1521,7 @@ function updateNet(dt) {  // smooth the other players between updates
 }
 
 // ---------- start ----------
-buildMap(S.map); respawnPlayer(); for (let i = 0; i < 6; i++) spawnBot(makeBot()); equip(); syncMenu(); renderSmith(); gsRefresh(); loadoutDirty = false;
+buildMap(S.map); respawnPlayer(); for (let i = 0; i < 10; i++) spawnBot(makeBot()); equip(); syncMenu(); renderSmith(); gsRefresh(); loadoutDirty = false;
 let last = performance.now();
 // bloom without touching the main pass: copy the finished frame, keep the bright part, blur it small, add it back
 const bloom = (() => {
