@@ -113,8 +113,12 @@ kbd{font:inherit}
 .mp{display:flex;flex-wrap:wrap;gap:6px}.mp input{background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--ink);padding:8px;font:inherit;width:9em}#code{text-transform:uppercase;letter-spacing:.15em}
 #score{white-space:pre-line}
 .gshead{display:flex;justify-content:space-between;align-items:center;gap:10px}.gshead h2{margin:0}
-.gsview{height:230px;margin:10px 0;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 45%,#33404d,#0e1215 78%)}#gs{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
-.gscols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px}@media(max-width:900px){.gscols{grid-template-columns:minmax(0,1fr)}}
+.gsview{position:relative;flex:1;min-height:190px;margin:0 0 8px;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 45%,#33404d,#0e1215 78%)}#gs{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+/* gunsmith: the preview and stats stay put; only the part list scrolls */
+#t-smith:not([hidden]){display:flex;flex-direction:column;height:100%;min-height:0}
+.gscols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:22px;margin-top:8px}
+.gsleft{display:flex;flex-direction:column;min-height:0;overflow:auto}#gsslots{overflow:auto;min-height:0;padding-right:8px;scrollbar-width:thin;scrollbar-color:#d9d9d966 transparent;overscroll-behavior:contain}
+@media(max-width:900px){.gscols{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.gsview{flex:none;height:min(180px,24vh);min-height:110px}#gsstats{display:none}}
 .gsslot{padding:10px 0;border-bottom:1px solid var(--line)}.gsslot>b{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
 .gsslot button{min-height:38px;padding:0 10px;margin:0 4px 4px 0;font-size:13px;background:#0004;color:var(--ink);border:1px solid var(--line)}
 .gsslot button[aria-pressed=true]{border-color:var(--hot);color:var(--hot);background:#ff6a1318}
@@ -213,8 +217,9 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
 <section class="tab" id="t-smith" role="tabpanel" hidden>
 <div class="gshead"><h2>건스미스</h2><button class="ghost" id="gsreset">모두 해제</button></div>
 <div class="gsslot" id="gsguns" aria-label="개조할 총"></div>
+<div class="gscols"><div class="gsleft">
 <div class="gsview"><canvas id="gs" aria-label="개조한 돌격소총 미리보기: 끌어서 돌리기"></canvas></div>
-<div class="gscols"><div id="gsslots"></div><div id="gsstats"></div></div>
+<div id="gsstats"></div></div><div id="gsslots"></div></div>
 </section>
 <section class="tab" id="t-multi" role="tabpanel" hidden>
 <h2>닉네임</h2>
@@ -1997,7 +2002,7 @@ $('gsreset').addEventListener('click', () => setMods({}));
     const loop = () => {
       requestAnimationFrame(loop);
       if ($('menu').style.display === 'none' || !cv.clientWidth) return;
-      if (cv.clientWidth !== w0 || cv.clientHeight !== h0) { w0 = cv.clientWidth; h0 = cv.clientHeight; r.setSize(w0, h0, false); cm.aspect = w0 / h0; cm.fov = cm.aspect < 2 ? 44 : 30; cm.updateProjectionMatrix(); }
+      if (cv.clientWidth !== w0 || cv.clientHeight !== h0) { w0 = cv.clientWidth; h0 = cv.clientHeight; r.setSize(w0, h0, false); cm.aspect = w0 / h0; cm.fov = 2 * Math.atan(Math.max(1.02 / cm.aspect, .42) / 3.1) * 180 / Math.PI; cm.updateProjectionMatrix(); }
       spin.rotation.y = yaw; r.render(sc, cm);
     };
     requestAnimationFrame(loop);
