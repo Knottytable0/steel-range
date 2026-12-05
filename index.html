@@ -446,9 +446,9 @@ const stainGeo = new THREE.PlaneGeometry(1, 1), stainMat = new THREE.MeshBasicMa
 let curMap = 'range';
 function applyGfx() {
   const on = hq(), m = MAPS[curMap];
-  R.setPixelRatio(on ? Math.min(devicePixelRatio, 1.5) : 1); R.setSize(innerWidth, innerHeight);
+  R.setPixelRatio(on && !MESH ? Math.min(devicePixelRatio, 1.5) : 1);  // the textured village is fill-rate bound R.setSize(innerWidth, innerHeight);
   R.toneMapping = on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; R.toneMappingExposure = .85;
-  R.shadowMap.type = on ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  R.shadowMap.type = on && !MESH ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; R.shadowMap.needsUpdate = true;
   const size = on ? 2048 : 1024; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   const e = m.half + 8; Object.assign(sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = on ? -.0004 : 0;
   skyDome.visible = stains.visible = holes.visible = on; paintSky(m);
@@ -1131,7 +1131,7 @@ const zPool = [], zFx = [];
 function makeZombie() {
   const g = new THREE.Group(), body = zmat(0x55684a), skin = zmat(0x8a9a78);
   const b = { zombie: true, g, pos: g.position, hp: 1, dead: true, flash: 0, body, vy: 0 };
-  const part = (geo, m, x, y, z, head) => { const p = new THREE.Mesh(geo, m); p.position.set(x, y, z); p.castShadow = true; p.userData = { bot: b, head }; g.add(p); botMeshes.push(p); return p; };
+  const part = (geo, m, x, y, z, head) => { const p = new THREE.Mesh(geo, m); p.position.set(x, y, z); p.userData = { bot: b, head }; g.add(p); botMeshes.push(p); return p; };
   part(ZGEO.leg, zPants, -.15, .4, 0); part(ZGEO.leg, zPants, .15, .4, 0); part(ZGEO.torso, body, 0, 1.18, 0); part(ZGEO.head, skin, 0, 1.76, .02, true);
   part(ZGEO.arm, skin, -.38, 1.38, .32); part(ZGEO.arm, skin, .38, 1.38, .32);
   for (const x of [-.08, .08]) { const e = new THREE.Mesh(ZGEO.eye, zEye); e.position.set(x, 1.8, .21); g.add(e); }
@@ -2136,6 +2136,7 @@ function frame(now) {
   updateNet(dt);
   updateFx(net.on ? dt : running ? dt : 0);
   skyDome.position.copy(cam.position); muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 40);
+  R.shadowMap.autoUpdate = !MESH || net.on;  // village: the sun and houses never move, so draw its shadows once (live again with other players)
   R.clear(); R.render(scene, cam); R.clearDepth(); R.render(vmScene, vmCam);
   if (hq()) bloom();
   requestAnimationFrame(frame);
