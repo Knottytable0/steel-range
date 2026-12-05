@@ -890,29 +890,41 @@ function akArms() {
     rig.root.updateWorldMatrix(true, true);
     const quat = o => space.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(o.getWorldQuaternion(new THREE.Quaternion()));
     const inHand = (o, hand) => quat(hand).invert().multiply(quat(o));
-    const sides = {};
-    for (const [side, palm, wrist, up, hand] of [['r', 'bn_middle_r_001_024', 'bn_middle_inhand_003_023', 'upperarm_r_058', 'hand_r_067'], ['l', 'bn_middle_l_001_045', 'bn_middle_inhand_003_044', 'upperarm_l_012', 'hand_l_021']]) {
-      const akHand = rig.root.getObjectByName(wrist).parent.parent, myHand = arms.getObjectByName(hand), bone = arms.getObjectByName(up);
-      sides[side] = { palm: rig.root.getObjectByName(palm), akHand, bone, home: bone.position.clone(),
-        // turns a finger's bend measured in the AK hand's axes into our hand's axes
-        turn: quat(myHand).invert().multiply(quat(akHand)), myHand };
-    }
-    const fingers = AK_FINGERS.map(([side, mine, theirs]) => {
-      const S = sides[side], my = arms.getObjectByName(mine), ak = rig.root.getObjectByName(theirs);
-      return my && ak ? { S, my, ak, ak0: inHand(ak, S.akHand), my0: inHand(my, S.myHand) } : null; }).filter(Boolean);
-    rig.fingers = fingers.length;
-    rig.follow = () => {
-      rig.root.updateWorldMatrix(true, true);
-      for (const [side, S] of Object.entries(sides)) {  // only the hand's travel: taking its rotation too swings the long forearm across the screen
-        const move = space.worldToLocal(S.palm.getWorldPosition(new V3())).sub(ARMS[side].at);
-        const world = space.localToWorld(move).sub(space.getWorldPosition(new V3())), from = S.bone.parent.getWorldPosition(new V3());
-        S.bone.position.copy(S.home).add(S.bone.parent.worldToLocal(world.add(from)));
-      }
-      for (const { S, my, ak, ak0, my0 } of fingers) {
-        const bend = inHand(ak, S.akHand).multiply(ak0.clone().invert()), target = S.turn.clone().multiply(bend).multiply(S.turn.clone().invert()).multiply(my0);
-        my.quaternion.copy(inHand(my.parent, S.myHand).invert().multiply(target)); my.updateWorldMatrix(false, true);
-      }
+    const at = o => space.worldToLocal(o.getWorldPosition(new V3())), get = (root, n) => root.getObjectByName(n);
+    const setQuat = (o, q) => { o.quaternion.copy(quat(o.parent).invert().multiply(q)); o.updateWorldMatrix(false, true); };  // q in gun space
+    const aim = (o, from, to) => setQuat(o, new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize()).multiply(quat(o)));
+    // a hand's orientation read from joint positions (wrist side, index, middle and pinky knuckles): the two skeletons' bone
+    // axes have nothing to do with each other, their joints do
+    const frame = ([w, i, m, p]) => { const f = at(m).sub(at(w)).normalize(), a = at(i).sub(at(p)); a.addScaledVector(f, -a.dot(f)).normalize();
+      return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, f, new V3().crossVectors(a, f))); };
+    const sides = [['r', 'upperarm_r_058', 'lowerarm_r_059', 'hand_r_067', 'lowerarm_twist_01_r_061', 'lowerarm_twist_02_r_060', ['index_01_r_081', 'middle_01_r_077', 'pinky_01_r_071'], ['bn_middle_inhand_003_023', 'bn_index_r_001_020', 'bn_middle_r_001_024', 'bn_pinky_r_001_032']],
+      ['l', 'upperarm_l_012', 'lowerarm_l_013', 'hand_l_021', 'lowerarm_twist_01_l_015', 'lowerarm_twist_02_l_014', ['index_01_l_025', 'middle_01_l_029', 'pinky_01_l_036'], ['bn_middle_inhand_003_044', 'bn_index_l_001_041', 'bn_middle_l_001_045', 'bn_pinky_l_001_052']]].map(([side, ...n]) => {
+      const [upper, lower, hand, tw1, tw2] = n.slice(0, 5).map(x => get(arms, x)), mine = [hand, ...n[5].map(x => get(arms, x))], theirs = n[6].map(x => get(rig.root, x));
+      const E0 = at(lower), W0 = at(hand);
+      const fingers = AK_FINGERS.filter(f => f[0] === side).map(([, m, k]) => ({ my: get(arms, m), ak: get(rig.root, k) }));
+      return { lower, upper, hand, theirs, fingers, E0, W0, S0: at(upper), twist: [[tw1, .66], [tw2, .33]], palm0: at(theirs[2]),
+        // the knuckle's offset from the wrist, and the hand bone's rotation, both inside the position-based hand frame
+        knuckle: at(mine[2]).sub(W0).applyQuaternion(frame(mine).invert()), bone: frame(mine).invert().multiply(quat(hand)),
+        rest: [upper, lower, hand, tw1, tw2, ...fingers.map(f => f.my)].map(o => [o, o.position.clone(), o.quaternion.clone()]) };
+    });
+    // Each arm from the hand back: the hand takes the AK hand's place and direction; the forearm always points at it from an
+    // elbow kept off screen (which travels only half as far), so it can't sweep across the view
+    const solve = S => {
+      for (const [o, p, q] of S.rest) { o.position.copy(p); o.quaternion.copy(q); }
+      S.upper.updateWorldMatrix(true, true);
+      const turn = frame(S.theirs), palm = at(S.theirs[2]), wrist = palm.clone().sub(S.knuckle.clone().applyQuaternion(turn));
+      const anchor = S.E0.clone().addScaledVector(palm.clone().sub(S.palm0), .5), fore = wrist.clone().sub(anchor).normalize();
+      const elbow = wrist.clone().addScaledVector(fore, -S.W0.distanceTo(S.E0)), shoulder = elbow.clone().add(S.S0.clone().sub(S.E0));
+      S.upper.position.copy(S.upper.parent.worldToLocal(space.localToWorld(shoulder))); S.upper.updateWorldMatrix(false, true);
+      aim(S.lower, at(S.hand).sub(at(S.lower)), wrist.clone().sub(at(S.lower)));
+      const target = turn.multiply(S.bone), off = target.clone().multiply(quat(S.hand).invert());  // share the roll with the twist bones
+      let a = 2 * Math.atan2(new V3(off.x, off.y, off.z).dot(fore), off.w); a = Math.atan2(Math.sin(a), Math.cos(a));
+      for (const [o, k] of S.twist) setQuat(o, new THREE.Quaternion().setFromAxisAngle(fore, a * k).multiply(quat(o)));
+      setQuat(S.hand, target);
+      S.fingers.forEach((f, i) => { const next = S.fingers[i + 1]; if (i % 3 < 2) aim(f.my, at(next.my).sub(at(f.my)), at(next.ak).sub(at(f.ak))); });
     };
+    rig.fingers = sides.reduce((n, S) => n + S.fingers.filter(f => f.my && f.ak).length, 0);
+    rig.follow = () => { rig.root.updateWorldMatrix(true, true); sides.forEach(solve); };
     rig.follow(); equip();
   }, undefined, () => { rig.armed = false; });
 }
