@@ -1058,21 +1058,30 @@ const PERKS = [
   ['widow', '거미줄', 4000, '닿은 좀비 무리를 거미줄로 묶음'], ['elem', '원소탄', 2000, '맞힐 때 가끔 화염·빙결·번개'], ['percep', '투시', 2000, '벽 너머 좀비가 보임'],
   ['melee', '주먹질', 2000, '근접 공격(V) 위력 5배'], ['wisp', '도깨비불', 4000, '따라다니는 불덩이가 좀비를 지짐']];
 const AMMO = [['fire', '화염'], ['ice', '빙결'], ['wire', '전류'], ['void', '암흑'], ['heal', '회복']];
-const WALL_GUNS = [['sg', 1500, 0, -9.6, 0], ['dmr', 1800, 9.6, 6, 1], ['ar', 1400, -9.6, -6, 1], ['lmg', 3500, -29.6, 0, 1], ['sr', 2500, 20, -29.6, 0]];  // gun, price, x, z, wall runs along z
-const DOORS = [[0, -10, 0, 750], [0, 10, 0, 1000], [-10, 0, 1, 750], [10, 0, 1, 1000], [-20, -10, 0, 1250], [-10, -20, 1, 1250], [20, -10, 0, 1250], [10, -20, 1, 1250],
-  [-20, 10, 0, 1500], [-10, 20, 1, 1500], [20, 10, 0, 1500], [10, 20, 1, 1500]];  // x, z, wall runs along z, price
+const WALL_GUNS = [['sg', 1500, 0, -19.6, 0], ['dmr', 1800, 19.6, 12, 1], ['ar', 1400, -19.6, -12, 1], ['lmg', 3500, -59.6, 0, 1], ['sr', 2500, 40, -59.6, 0]];  // gun, price, x, z, wall runs along z
+const DOORS = [[0, -20, 0, 750], [0, 20, 0, 1000], [-20, 0, 1, 750], [20, 0, 1, 1000], [-40, -20, 0, 1250], [-20, -40, 1, 1250], [40, -20, 0, 1250], [20, -40, 1, 1250],
+  [-40, 20, 0, 1500], [-20, 40, 1, 1500], [40, 20, 0, 1500], [20, 40, 1, 1500]];  // x, z, wall runs along z, price
 const SPOTS = [  // kind, x, z, extra
-  ['perk', -7.5, 8.8, 'quick'], ['exfil', 8, 8.8], ['perk', -5, -28.8, 'jug'], ['power', 0, -28.8], ['perk', 5, -28.8, 'speed'], ['perk', -8.8, -18, 'tap'], ['perk', 8.8, -18, 'stamin'],
-  ['pack', 0, 28.8], ['perk', -6, 28.8, 'phd'], ['perk', 6, 28.8, 'dead'], ['perk', -8.8, 16, 'mule'], ['box', 27, 0], ['perk', 28.8, -7, 'tomb'], ['perk', 28.8, 7, 'who'],
-  ['armor', -27, 7], ['ammo', -27, -7], ['perk', -17, 8.8, 'cherry'], ['perk', -28.8, -28.8, 'vulture'], ['perk', -14, -28.8, 'widow'], ['perk', 28.8, -28.8, 'elem'], ['perk', 14, -28.8, 'percep'],
-  ['perk', -28.8, 28.8, 'melee'], ['perk', 28.8, 28.8, 'wisp']];
-MAPS.zombie = { name: '폐기 연구소', half: 30, sky: 0x1b2430, fog: [10, 46], sun: .35, hemi: .6, noBots: true, build() {
-  floorOf(64, (x, w, h) => { x.fillStyle = '#4b4f4a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#3a3d39'; x.lineWidth = 3; x.strokeRect(0, 0, w, h); grime(x, w, h, 600, .2); }, 20);
-  walls(30, 30, 5, mats.brick);
-  for (const at of [-10, 10]) for (const mid of [-20, 0, 20]) for (const k of [-1, 1]) {  // 4.5 m walls (too high to climb) with a 4 m doorway in every room side
-    addBox(at, mid + k * 6, 1, 8, 4.5, mats.wall); addBox(mid + k * 6, at, 8, 1, 4.5, mats.wall); }
-  for (const [x, z] of [[-4, -3], [4, 3], [-20, -20], [20, 20], [-20, 18], [20, -18], [-18, -2], [18, 3], [3, -19], [-3, 19]]) addBox(x, z, 2, 2, 1.1, mats.crate);
-  [[0, 0], [0, -20], [0, 20], [-20, 0], [20, 0], [-20, -20], [20, 20]].forEach(([x, z]) => lamp(x, 4.4, z, 1.1));
+  ['perk', -14, 18.8, 'quick'], ['exfil', 15, 18.8], ['perk', -10, -58.8, 'jug'], ['power', 0, -58.8], ['perk', 10, -58.8, 'speed'], ['perk', -18.8, -36, 'tap'], ['perk', 18.8, -36, 'stamin'],
+  ['pack', 0, 58.8], ['perk', -12, 58.8, 'phd'], ['perk', 12, 58.8, 'dead'], ['perk', -18.8, 32, 'mule'], ['box', 54, 0], ['perk', 58.8, -14, 'tomb'], ['perk', 58.8, 14, 'who'],
+  ['armor', -54, 14], ['ammo', -54, -14], ['perk', -34, 18.8, 'cherry'], ['perk', -58.8, -58.8, 'vulture'], ['perk', -28, -58.8, 'widow'], ['perk', 58.8, -58.8, 'elem'], ['perk', 28, -58.8, 'percep'],
+  ['perk', -58.8, 58.8, 'melee'], ['perk', 58.8, 58.8, 'wisp']];
+MAPS.zombie = { name: '폐기 연구소', half: 60, sky: 0x1b2430, fog: [16, 75], sun: .45, hemi: .7, noBots: true, build() {
+  floorOf(124, (x, w, h) => { x.fillStyle = '#4b4f4a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#3a3d39'; x.lineWidth = 3; x.strokeRect(0, 0, w, h); grime(x, w, h, 600, .2); }, 40);
+  walls(60, 60, 5, mats.brick);
+  for (const at of [-20, 20]) for (const mid of [-40, 0, 40]) for (const k of [-1, 1]) {  // 4.5 m walls (too high to climb) with a 5 m doorway in every room side
+    addBox(at, mid + k * 11.25, 1, 17.5, 4.5, mats.wall); addBox(mid + k * 11.25, at, 17.5, 1, 4.5, mats.wall); }
+  // cover and parkour pieces, the same every game: seeded, and kept clear of doorways, machines, wall guns and the start
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const clear = [...SPOTS.map(a => [a[1], a[2]]), ...DOORS.map(a => [a[0], a[1]]), ...WALL_GUNS.map(a => [a[2], a[3]]), [0, 2]], placed = [];
+  const KIND = [[6, 2.4, 2.6, 'cont'], [2, 2, 1.2, mats.crate], [5, .8, 1.05, mats.con], [4, 4, 2.4, mats.steel], [1.2, 1.2, 4.5, mats.con], [3, 1, 1, mats.wood]];
+  for (const rx of [-40, 0, 40]) for (const rz of [-40, 0, 40]) for (let n = 0, tries = 0; n < 11 && tries < 120; tries++) {
+    const [a, b, h, m] = KIND[rnd() * KIND.length | 0], turn = rnd() < .5, w = turn ? b : a, d = turn ? a : b, x = rx + (rnd() - .5) * 32, z = rz + (rnd() - .5) * 32, R = Math.max(w, d) / 2;
+    if (clear.some(c => Math.hypot(c[0] - x, c[1] - z) < R + 3.5) || placed.some(c => Math.hypot(c[0] - x, c[1] - z) < R + c[2] + 1.6)) continue;
+    placed.push([x, z, R]); n++;
+    if (m === 'cont') cont(x, z, !turn, 1, [0xa8402e, 0x2f5f8f, 0x3e6e45, 0x7a5a3e][rnd() * 4 | 0]); else addBox(x, z, w, d, h, m);
+  }
+  [-40, 0, 40].forEach(x => [-40, 0, 40].forEach(z => lamp(x, 5, z, 1.4)));
   spawns = [[0, 2]];
 } };
 
@@ -1104,6 +1113,7 @@ function station(kind, x, z, extra) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(.9, kind === 'box' ? .7 : 1.7, .7), new THREE.MeshStandardMaterial({ color: COL[kind], roughness: .5, emissive: COL[kind], emissiveIntensity: .25 }));
   m.position.set(x, kind === 'box' ? .35 : .85, z); zWorld.add(m);
   const s = sign(label); s.position.set(x, 2.15, z); zWorld.add(s);
+  if (kind === 'power' || kind === 'pack') { s.material.depthTest = false; s.material.sizeAttenuation = false; s.scale.set(.13, .033, 1); s.position.y = 3.4; }
   Z.spots.push({ kind, x, z, extra });
 }
 function zBuild() {
@@ -1114,34 +1124,36 @@ function zBuild() {
     const s = sign(`${W[gun].name} ${price}원`, '#ffd27a'); s.position.set(x, 2.1, z); zWorld.add(s); Z.spots.push({ kind: 'wall', x, z, extra: gun, price });
   }
   for (const [x, z, alongZ, price] of DOORS) {
-    const w = alongZ ? 1 : 4, d = alongZ ? 4 : 1, door = addBox(x, z, w, d, 4.5, new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: .8 }));
+    const w = alongZ ? 1 : 5, d = alongZ ? 5 : 1, door = addBox(x, z, w, d, 4.5, new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: .8 }));
     const s = sign(`문 ${price}원`, '#ffd27a'); s.position.set(x, 2, z); s.material.depthTest = false; s.visible = false; zWorld.add(s);
     Z.spots.push({ kind: 'door', x, z, price, door, box: boxes[boxes.length - 1], sign: s });
   }
 }
 function openDoor(s) {
-  MAP.remove(s.door); zWorld.remove(s.sign); solids.splice(solids.indexOf(s.door), 1); boxes.splice(boxes.indexOf(s.box), 1); Z.spots.splice(Z.spots.indexOf(s), 1); Z.pathT = 0;
+  MAP.remove(s.door); zWorld.remove(s.sign); solids.splice(solids.indexOf(s.door), 1); boxes.splice(boxes.indexOf(s.box), 1); Z.spots.splice(Z.spots.indexOf(s), 1); Z.pathT = 0; Z.height = null;
 }
 // flow field on a 1 m grid: steps to the player from every cell, using the same climb limit as the player. Doors and walls block it.
-const ZN = 60, zCell = v => Math.max(0, Math.min(ZN - 1, Math.floor(v + 30))), zIdx = (x, z) => zCell(x) * ZN + zCell(z);
+const ZN = 120, ZH = ZN / 2 - .5, zCell = v => Math.max(0, Math.min(ZN - 1, Math.floor(v + ZN / 2))), zIdx = (x, z) => zCell(x) * ZN + zCell(z);
 function zFlow(to) {
-  if (!Z.height) Z.height = new Float32Array(ZN * ZN);
+  if (!Z.height) {
+    Z.height = new Float32Array(ZN * ZN);
+    for (let i = 0; i < ZN; i++) for (let j = 0; j < ZN; j++) { const b = hitBox({ x: i - ZH, y: 0, z: j - ZH }, .3, 1); Z.height[i * ZN + j] = b ? b.top : 0; }
+  }
   const H = Z.height, D = Z.dist || (Z.dist = new Int16Array(ZN * ZN));
-  for (let i = 0; i < ZN; i++) for (let j = 0; j < ZN; j++) { const b = hitBox({ x: i - 29.5, y: 0, z: j - 29.5 }, .3, 1); H[i * ZN + j] = b ? b.top : 0; }
   D.fill(-1); const start = zIdx(to.x, to.z); D[start] = 0; const q = [start];
   for (let h = 0; h < q.length; h++) { const c = q[h], i = c / ZN | 0, j = c % ZN;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, n = u * ZN + v; if (u < 0 || v < 0 || u >= ZN || v >= ZN || D[n] >= 0 || H[c] - H[n] > 2.7 || H[n] > 3) continue; D[n] = D[c] + 1; q.push(n); } }
   Z.reach = q;
 }
 function zSpawn(type) {
-  const far = Z.reach.filter(c => Z.dist[c] >= 9 && Z.dist[c] <= 34 && Z.height[c] === 0), pick = far.length ? far : Z.reach.filter(c => Z.dist[c] >= 5);
+  const far = Z.reach.filter(c => Z.dist[c] >= 14 && Z.dist[c] <= 40 && Z.height[c] === 0), pick = far.length ? far : Z.reach.filter(c => Z.dist[c] >= 5);
   if (!pick.length) return false;
   const c = pick[Math.random() * pick.length | 0], z = zPool.find(o => o.dead && !o.g.visible) || (zPool.length < 30 ? makeZombie() : null); if (!z) return false;
   const r = Z.round, runner = r >= 4 && Math.random() < Math.min(.7, (r - 3) * .1);
   const hp = (100 + 55 * (Math.min(r, 10) - 1)) * Math.pow(1.09, Math.max(0, r - 10));
-  const K = { walker: [1, runner ? 4.4 : 1.9, 30, 1, 0x55684a], brute: [8, 2.8, 55, 1.35, 0x7a3b32], bomber: [1.5, 3.2, 60, 1.05, 0xb5a02a], boss: [30, 2.6, 70, 1.8, 0x4a2f6a] }[type];
+  const K = { walker: [1, runner ? 4.6 : 2.4, 30, 1, 0x55684a], brute: [8, 2.8, 55, 1.35, 0x7a3b32], bomber: [1.5, 3.2, 60, 1.05, 0xb5a02a], boss: [30, 2.6, 70, 1.8, 0x4a2f6a] }[type];
   Object.assign(z, { type, hp: hp * K[0], speed: K[1], dmg: K[2], dead: false, rise: .9, cd: 1, burn: 0, slow: 0, vy: 0, flash: 0 });
-  z.pos.set((c / ZN | 0) - 29.5, -1.6, (c % ZN) - 29.5); z.g.scale.setScalar(K[3]); z.g.rotation.set(0, 0, 0); z.body.color.setHex(K[4]); z.g.visible = true; return true;
+  z.pos.set((c / ZN | 0) - ZH, -1.6, (c % ZN) - ZH); z.g.scale.setScalar(K[3]); z.g.rotation.set(0, 0, 0); z.body.color.setHex(K[4]); z.g.visible = true; return true;
 }
 const alive = () => zPool.filter(z => !z.dead);
 function zBanner(t, s = 3) { $('zbanner').textContent = t; $('zbanner').style.opacity = 1; Z.bannerT = s; }
@@ -1210,7 +1222,7 @@ function zHurt(d, explosive) {
   if (way === 'who') {
     const spot = Z.reach.filter(c => Z.dist[c] > 12 && Z.height[c] === 0), c = spot[Math.random() * spot.length | 0];
     Z.decoy = { pos: P.pos.clone(), t: 8 }; Z.decoyMesh = new THREE.Mesh(new THREE.BoxGeometry(.6, 1.7, .4), new THREE.MeshBasicMaterial({ color: 0x6fe6c8, transparent: true, opacity: .6 })); Z.decoyMesh.position.copy(P.pos).y += .85; scene.add(Z.decoyMesh);
-    if (c !== undefined) P.pos.set((c / ZN | 0) - 29.5, 0, (c % ZN) - 29.5);
+    if (c !== undefined) P.pos.set((c / ZN | 0) - ZH, 0, (c % ZN) - ZH);
   } else if (way === 'tomb') P.pos.set(0, 0, 2);
   if (!keep && way !== 'tomb') { Z.perks.clear(); Z.alt = null; }
   P.hp = maxHp(); Z.invuln = 3; zBanner('다시 일어섰습니다', 2);
@@ -1293,7 +1305,7 @@ function updateZombie(dt) {
     let tx = goal.x, tz = goal.z;
     if (dist > 1.6) {  // walk to the neighbouring cell that is closer to the player
       const c = zIdx(z.pos.x, z.pos.z), i = c / ZN | 0, j = c % ZN; let best = Z.dist[c] < 0 ? 1e9 : Z.dist[c];
-      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (i + a) * ZN + j + b; if (i + a >= 0 && i + a < ZN && j + b >= 0 && j + b < ZN && Z.dist[n] >= 0 && Z.dist[n] < best) { best = Z.dist[n]; tx = i + a - 29.5; tz = j + b - 29.5; } }
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (i + a) * ZN + j + b; if (i + a >= 0 && i + a < ZN && j + b >= 0 && j + b < ZN && Z.dist[n] >= 0 && Z.dist[n] < best) { best = Z.dist[n]; tx = i + a - ZH; tz = j + b - ZH; } }
     }
     const vx = tx - z.pos.x, vz = tz - z.pos.z, l = Math.hypot(vx, vz) || 1, step = z.speed * (z.slow > 0 ? .35 : 1) * dt;
     z.g.rotation.y = Math.atan2(dist < 3 ? dx : vx, dist < 3 ? dz : vz);
@@ -1424,7 +1436,7 @@ function syncMenu() {
   document.querySelectorAll('input[name=adsm]').forEach(i => i.checked = i.value === S.ads);
   document.querySelectorAll('input[name=gfx]').forEach(i => i.checked = i.value === (hq() ? 'high' : 'low'));
   document.querySelectorAll('input[name=map]').forEach(i => i.checked = i.value === S.map); $('akp').checked = !!S.akp;
-  $('mapnote').textContent = { zombie: 'F: 구매·상호작용, V: 근접 공격. 전원은 북쪽 방, 과부하 장치는 남쪽 방. 친구와 하는 방에서는 아직 못 합니다.', district: '서쪽은 원거리, 가운데는 중거리와 중앙 탑, 동쪽은 근거리 건물과 지붕길. 봇 10명.', yard: '좁은 컨테이너 사이 근접전. 2단으로 쌓인 컨테이너가 시야를 끊습니다.', depot: '어두운 실내. 높은 선반 줄 사이 골목과 하역장, 사무실.', range: '넓은 야외. 저격소총·DMR 연습용.', lab: '봇 없는 실험실. 10·20·30m 고정 표적으로 총을 시험합니다.' }[S.map];
+  $('mapnote').textContent = { zombie: 'F: 구매·상호작용, V: 근접 공격. 전원은 북쪽 방, 과부하 장치는 남쪽 방. 전원과 과부하 장치 표지는 벽 너머로도 보입니다. 친구와 하는 방에서는 아직 못 합니다.', district: '서쪽은 원거리, 가운데는 중거리와 중앙 탑, 동쪽은 근거리 건물과 지붕길. 봇 10명.', yard: '좁은 컨테이너 사이 근접전. 2단으로 쌓인 컨테이너가 시야를 끊습니다.', depot: '어두운 실내. 높은 선반 줄 사이 골목과 하역장, 사무실.', range: '넓은 야외. 저격소총·DMR 연습용.', lab: '봇 없는 실험실. 10·20·30m 고정 표적으로 총을 시험합니다.' }[S.map];
   $('ak').checked = S.akimbo; $('ak').disabled = S.primary !== 'sg'; $('akl').classList.toggle('off', S.primary !== 'sg');
   $('sens').value = S.sens; $('sv').textContent = (+S.sens).toFixed(1); renderStats();
 }
