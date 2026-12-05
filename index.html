@@ -203,7 +203,7 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
 <label><input type="radio" name="prim" value="lmg"><span>M249</span></label>
 <label><input type="radio" name="prim" value="ak"><span>AK-47</span></label>
 </div>
-<p class="note">AK-47 모델·재장전 동작 © DavidFalke (sketchfab.com/davidfalke), CC BY 4.0<br>돌격소총 팔·재장전 동작 © TheParaziT (sketchfab.com/TheParaziT), CC BY 4.0<br>돌격소총 모델 © D_U (sketchfab.com/DU1701), CC BY 4.0</p>
+<p class="note">AK 재장전 동작 © DavidFalke (sketchfab.com/davidfalke), CC BY 4.0<br>돌격소총 팔·재장전 동작 © TheParaziT (sketchfab.com/TheParaziT), CC BY 4.0<br>돌격소총·AK 모델 © D_U (sketchfab.com/DU1701), CC BY 4.0</p>
 <label class="chk" id="akl"><input type="checkbox" id="ak"><span>샷건 양손 착용<br><span class="note">좌클릭=양손 번갈아 사격, 우클릭=두 총을 가운데로 모아 조준. 달리면서 쏠 수 있지만 탄이 크게 퍼짐.</span></span></label>
 <label class="chk"><input type="checkbox" id="akp"><span>권총 양손 착용<br><span class="note">2번 무기. 좌클릭=양손 번갈아 사격, 우클릭=모아 조준. 달리면서 사격 가능.</span></span></label>
 <p class="note">보조무기: 권총 · 투척 칼 2개</p>
@@ -576,7 +576,7 @@ const MODS = {
 };
 // where the parts sit on each model: muzzle [z, y], optic [rail y, z], grip [drop, z], stock [front z, butt z, top y, bottom y]
 const FIT = {
-  ak: { muzzle: [-.484, .015], optic: [.05, .02], grip: [-.003, -.2], stock: [.14, .346, .023, -.088], cut: 1 },
+  ak: { muzzle: [-.433, .015], optic: [.055, .03], grip: [-.006, -.19], stock: [.169, .319, .017, -.091], cut: 1 },
   ar: { muzzle: [-.437, .015], optic: [.0535, .03], grip: [-.002, -.2], stock: [.205, .449, .037, -.09], cut: 1 },
   sg: { muzzle: [-.522, .015], optic: [.041, .02], stock: [.2, .42, -.01, -.12] },
   sr: { muzzle: [-.69, .015], optic: [.049, .02], stock: [.25, .478, .06, -.12] },
@@ -801,53 +801,37 @@ function dressGun(g, k) {
   }
 }
 // first-person views that are a downloaded file as it is (arms, hands, gun, reload animation)
-//   ak47.glb © DavidFalke, CC BY 4.0 · ar15.glb © TheParaziT, CC BY 4.0 · honeybadger.glb © D_U, CC BY 4.0
+//   ak47.glb © DavidFalke, CC BY 4.0 · ar15.glb © TheParaziT, CC BY 4.0 · honeybadger.glb, ak203.glb © D_U, CC BY 4.0
 // at: rotation about Y and offset that put the grip at z .1 and the bore at y .015; hip/ads: where the gun group sits
 const rigs = {}, RIGS = {
-  ak: { file: 'ak47.glb', s: .0095, ry: Math.PI / 2, at: [0, .015 - 13.65 * .0095, .1 + 28.5 * .0095], gun: 'bn_AK_Grip_05', hip: [.12, -.14, -.27], ads: [0, -.063, -.11], muzzle: 0 },
-  ar: { file: 'ar15.glb', s: .48, ry: Math.PI, at: [-.163 * .48, .015 - 3.384 * .48, .1 + .74 * .48], gun: 'body_0160', hip: [.085, -.135, -.27], ads: [0, -.093, -.27], swap: true, muzzle: 0, clip: 'Reload', empty: 'Full_Reload' },
+  ak: { file: 'ak47.glb', s: .0095, ry: Math.PI / 2, at: [0, .015 - 13.65 * .0095, .1 + 28.5 * .0095], gun: 'bn_AK_Grip_05', hip: [.12, -.14, -.27], ads: [0, -.068, -.21], muzzle: 0 },
+  ar: { file: 'ar15.glb', s: .48, ry: Math.PI, at: [-.163 * .48, .015 - 3.384 * .48, .1 + .74 * .48], gun: 'body_0160', hip: [.085, -.135, -.27], ads: [0, -.093, -.27], muzzle: 0, clip: 'Reload', empty: 'Full_Reload' },
 };
-// the files' own guns also serve the menu, wall, third-person and preview models
-const PART = [[/scope|mag_2|magazin1/, null], [/AK_magazin/, 'magazine'], [/stock/, 'stock'], [/AK_receiver/, 'bolt']];
-function bakeGun(k, rig) {
-  const hold = new THREE.Group(), parts = {}, plain = new Map();
-  const still = m => { if (!plain.has(m)) { const c = m.clone(); c.skinning = false; c.vertexTangents = false; c.vertexColors = false; plain.set(m, c); } return plain.get(m); };  /* r128: skinning, tangent or vertex-colour flags without those attributes render black */ hold.add(rig.root); hold.updateMatrixWorld(true);
-  rig.root.traverse(o => {
-    if (!o.isSkinnedMesh || /Manny|lambert1/.test(o.material.name)) return;  // arms
-    o.skeleton.update();
-    const src = o.geometry, n = src.attributes.position.count, pos = new Float32Array(n * 3), v = new V3(), names = [];
-    for (let i = 0; i < n; i++) { v.fromBufferAttribute(src.attributes.position, i); o.boneTransform(i, v); o.localToWorld(v).toArray(pos, i * 3);
-      let best = 0, bw = -1; for (let c = 0; c < 4; c++) { const w = src.attributes.skinWeight.array[i * 4 + c]; if (w > bw) { bw = w; best = src.attributes.skinIndex.array[i * 4 + c]; } }
-      names.push(o.skeleton.bones[best].name); }
-    const ix = src.index.array, by = {};
-    for (let t = 0; t < ix.length; t += 3) { const rule = PART.find(q => q[0].test(names[ix[t]])), name = rule ? rule[1] : 'receiver'; if (name) (by[name] = by[name] || []).push(ix[t], ix[t + 1], ix[t + 2]); }
-    for (const [name, list] of Object.entries(by)) {
-      const used = new Map(), idx = list.map(i => { if (!used.has(i)) used.set(i, used.size); return used.get(i); }), g = new THREE.BufferGeometry();
-      for (const [attr, size, from] of [['position', 3, pos], ['uv', 2, src.attributes.uv && src.attributes.uv.array]]) { if (!from) continue; const a = new Float32Array(used.size * size); for (const [i, at] of used) for (let c = 0; c < size; c++) a[at * size + c] = from[i * size + c]; g.setAttribute(attr, new THREE.BufferAttribute(a, size)); }
-      g.setIndex(idx); g.computeVertexNormals(); (parts[name] = parts[name] || []).push({ g, mt: still(o.material) });
-    }
-  });
-  hold.remove(rig.root);
-  setGeo(k, Object.entries(parts).flatMap(([name, list]) => list.map(p => ({ name, ...p }))));
-}
 function setGeo(k, list) {  // centre each part on itself, as the built-in guns are stored
   GEO[k] = list.map(({ name, g, mt }) => { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()), z0 = g.boundingBox.min.z; g.translate(-c.x, -c.y, -c.z); return { n: name, g, mt, c, z0 }; });
 }
-// honeybadger.glb © D_U, CC BY 4.0: the rifle itself; ar15.glb only supplies the arms and reload motion.
-// Its untextured colours go into vertex colours, so each moving part is a single mesh. Spare mags and loose rounds are skipped.
-const HB_PART = [[/mag_empty/, 'magazine'], [/30rnd|300blk/, null], [/bolt_4/, 'bolt'], [/charging/, 'charging'], [/stock/, 'stock'], [/silencer/, 'suppressor'], [/iron_sights/, 'rear_sight']];
-function loadBadger(done, fail) {
-  new THREE.GLTFLoader().load('honeybadger.glb', file => {
+// honeybadger.glb, ak203.glb © D_U, CC BY 4.0: the guns themselves; ar15.glb and ak47.glb only supply reload motion (and the arms).
+// Their untextured colours go into vertex colours, so each moving part is a single mesh. Spare mags and loose rounds are skipped.
+// at: scale, then model-space bore height and the gun z of model x = 0; part: [node name, our part], anything else is receiver
+const SWAP = {
+  ar: { file: 'honeybadger.glb', s: .12, bore: .22, z: -.073, bones: { magazine: 'mag_0171', bolt: 'bolt_0167', charging: 'charging_handle_0172' }, spare: 'mag_2_0175',
+    part: [[/mag_empty/, 'magazine'], [/30rnd|300blk/, null], [/bolt_4/, 'bolt'], [/charging/, 'charging'], [/stock/, 'stock'], [/silencer/, 'suppressor'], [/iron_sights/, 'rear_sight']] },
+  ak: { file: 'ak203.glb', s: .09, bore: .181, z: .012, lift: .05, bones: { magazine: 'bn_AK_magazin_055', bolt: 'bn_AK_receiver_09' }, spare: 'bn_AK_magazin1_056',
+    part: [[/epmty|76239/, null], [/30rnd/, 'magazine'], [/bolt_6/, 'bolt'], [/stock/, 'stock'], [/flah_hider/, 'flash_hider']] },
+};
+function loadSwap(k, done, fail) {
+  const cfg = SWAP[k];
+  new THREE.GLTFLoader().load(cfg.file, file => {
     const hold = new THREE.Group(), by = {}, mt = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .35, roughness: .6 });
-    hold.add(file.scene); hold.scale.setScalar(.12); hold.rotation.y = Math.PI / 2; hold.position.set(0, .015 - .22 * .12, -.073); hold.updateMatrixWorld(true);
+    hold.add(file.scene); hold.scale.setScalar(cfg.s); hold.rotation.y = Math.PI / 2; hold.position.set(0, .015 - cfg.bore * cfg.s, cfg.z); hold.updateMatrixWorld(true);
     file.scene.traverse(o => {
       if (!o.isMesh) return;
-      const rule = HB_PART.find(q => q[0].test(o.parent.name)), name = rule ? rule[1] : 'receiver'; if (!name) return;
-      const g = o.geometry.toNonIndexed().applyMatrix4(o.matrixWorld), c = o.material.color.clone().multiplyScalar(1.5).addScalar(.02), p = by[name] || (by[name] = [[], [], []]);
+      const rule = cfg.part.find(q => q[0].test(o.parent.name)), name = rule ? rule[1] : 'receiver'; if (!name) return;
+      const g = o.geometry.toNonIndexed().applyMatrix4(o.matrixWorld), c = o.material.color.clone().multiplyScalar(1.5).addScalar(cfg.lift || .02), p = by[name] || (by[name] = [[], [], []]);
       const n = g.attributes.position.count;
       for (let i = 0; i < n; i++) { for (let a = 0; a < 3; a++) { p[0].push(g.attributes.position.array[i * 3 + a]); p[1].push(g.attributes.normal.array[i * 3 + a]); } p[2].push(c.r, c.g, c.b); }
     });
-    setGeo('ar', Object.entries(by).map(([name, p]) => { const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((a, i) => g.setAttribute(a, new THREE.Float32BufferAttribute(p[i], 3))); return { name, g, mt }; }));
+    setGeo(k, Object.entries(by).map(([name, p]) => { const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((a, i) => g.setAttribute(a, new THREE.Float32BufferAttribute(p[i], 3))); return { name, g, mt }; }));
     done();
   }, undefined, fail);
 }
@@ -908,24 +892,22 @@ function loadRigs() {
       const next = named(empty && c.empty ? c.empty : c.clip); if (next === rig.now) return; mixer.stopAllAction(); mixer.clipAction(next).play(); rig.now = next; rig.dur = next.duration; } };
     rig.play(false); mixer.setTime(0);
     rigs[k] = Object.assign(rig, { bone: sc.getObjectByName(c.gun), mats });
-    if (c.swap) bakeArms(rig);
+    if (k === 'ar') bakeArms(rig);
     const show = () => { akArms(); equip(); if (rackRefresh) rackRefresh(); if (gsRefresh) gsRefresh(); };
-    if (c.swap) { delete rigs[k]; loadBadger(() => { rigs[k] = rig; show(); }, fail); } else { bakeGun(k, rig); show(); }
+    delete rigs[k]; loadSwap(k, () => { rigs[k] = rig; show(); }, fail);
   }, undefined, fail); }
 }
-const SWAP_BONE = { magazine: 'mag_0171', bolt: 'bolt_0167', charging: 'charging_handle_0172' };
 function useRig(g, rig, tier) {  // swap the built-in view for the file; attachments ride on the file's gun bone
-  const { root, mixer, bone, mats, swap } = rig, u = g.userData; rig.play(false); mixer.setTime(0);
-  const bones = swap ? [bone, ...[...Object.values(SWAP_BONE), 'mag_2_0175'].map(n => root.getObjectByName(n))] : [bone];
+  const { root, mixer, bone, mats } = rig, u = g.userData; rig.play(false); mixer.setTime(0);
+  const sw = SWAP[g.userData.k], bones = [bone, ...[...Object.values(sw.bones), sw.spare].map(n => root.getObjectByName(n))];
   for (const b of bones) for (const o of [...b.children]) if (o.userData.att) b.remove(o);
-  const own = swap ? g.children.filter(o => o.isMesh && !o.userData.att && o !== u.flash) : [];  // our gun stays, riding the file's bones
+  const own = g.children.filter(o => o.isMesh && !o.userData.att && o !== u.flash);  // our gun stays, riding the file's bones
   const atts = g.children.filter(o => o.userData.att);
-  if (!swap) for (const o of g.children) if (o.isMesh && !o.userData.att) o.visible = false;
   g.add(root); for (const o of atts) if (o.position.z < -.3) o.position.z += rig.muzzle;  // muzzle devices: this barrel ends elsewhere
   g.updateMatrixWorld(true); for (const o of atts) bone.attach(o);
-  for (const o of own) { o.userData.att = true; const to = SWAP_BONE[o.userData.part];
+  for (const o of own) { o.userData.att = true; const to = sw.bones[o.userData.part];
     (to ? root.getObjectByName(to) : bone).attach(o);
-    if (o.userData.part === 'magazine') root.getObjectByName('mag_2_0175').add(o.clone()); }  // the fresh magazine in the reload
+    if (o.userData.part === 'magazine') root.getObjectByName(sw.spare).add(o.clone()); }  // the fresh magazine in the reload
   delete u.mag; delete u.bolt;  // the clip moves these now
   for (const m of mats) { m.emissive.setHex([0, 0x2a7bff, 0x9a3dff, 0xff3a5a, 0xffb020][tier]); m.emissiveIntensity = tier ? .22 + .07 * tier : 1; }
   g.userData.rig = rig;
@@ -963,7 +945,7 @@ function makeGun(k, oneHand, bare) {
     g.add(u.lh); }
   u.muzzle = new V3(0, .015, mz);
   const f = new THREE.Mesh(new THREE.PlaneGeometry(.12, .12), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-  f.position.copy(u.muzzle); g.add(f); u.flash = f; if (file) { f.visible = false; useRig(g, file, tierOf(k)); f.visible = true; } return g;
+  f.position.copy(u.muzzle); g.add(f); u.flash = f; if (file) { u.k = k; f.visible = false; useRig(g, file, tierOf(k)); f.visible = true; } return g;
 }
 function equip() {
   vmR.clear(); vmL.clear();

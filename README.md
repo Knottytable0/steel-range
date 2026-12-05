@@ -9,3 +9,5 @@ AK-47 모델과 재장전 동작: [AK47 Reload Animation](https://sketchfab.com/
 돌격소총 팔·재장전 동작(`ar15.glb`): [AR-15 Animations Miniset](https://sketchfab.com/3d-models/ar-15-animations-miniset-e3b0951ec7a54de188f7fe3e6c38a9ad) by [TheParaziT](https://sketchfab.com/TheParaziT), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). 텍스처 축소, 재장전 동작만 포함.
 
 돌격소총 모델(`honeybadger.glb`): [low-poly Q Honey Badger](https://sketchfab.com/3d-models/low-poly-q-honey-badger-72e54e4bdf894b87bfa7297761902296) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
+
+AK 모델(`ak203.glb`): [low-poly AK-203](https://sketchfab.com/3d-models/low-poly-ak-203-a44e7208b34e47c7a1f7aeab6d08e379) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). `ak47.glb`는 재장전 동작만 사용(메시 제거).
