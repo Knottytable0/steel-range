@@ -743,7 +743,7 @@ function dressGun(g, k) {
   const rod = (r, len, x, y, z, mt = attMt.dark, n = 12) => add(new THREE.CylinderGeometry(r, r, len, n), mt, x, y, z, Math.PI / 2);
   const small = k === 'pistol';
   // a part from the files: base on the rail for sights, rear face and bore for muzzle devices (-Z forward)
-  const model = (name, y, z) => (PARTS[name] || []).map(({ g: geo, mt }) => add(geo, mt, 0, y, z));
+  const model = (name, y, z) => (PARTS[name] || []).map(({ g: geo, mt }) => { const b = add(geo, mt, 0, y, z); b.renderOrder = mt === lensMt ? -1 : mt.isMeshBasicMaterial ? -2 : 0; return b; });
   if (M0.muzzle && PARTS.elcan) {
     const [z, y] = F.muzzle, cal = small ? '9' : k === 'ar' || k === 'lmg' ? '556' : '762';
     const name = M0.muzzle === 'choke' ? 'fh_762' : (M0.muzzle === 'supp' ? 'sil_' : 'mb_') + cal;
@@ -893,6 +893,11 @@ function peepLeaf(list) {
   leaf.holes.push(new THREE.Path().absarc(0, .035, .0036, 0, Math.PI * 2, true));
   list.push({ g: new THREE.ExtrudeGeometry(leaf, { depth: .005, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, .0065), mt: attMt.dark });
 }
+// An optic's inside is unfinished geometry, so each gets a window at its eyepiece: it writes depth but no colour, before
+// the rest of the gun, so nothing behind it is drawn and the world shows through. The reticle is drawn before the window.
+// [height above the rail, eyepiece z, radius or half width, half height when rectangular]
+const WINDOW = { dot: [.0545, .066, .0158], holo: [.0605, .025, .0168, .0125], pistol: [.036, .023, .0072], x3: [.049, .08, .021] };
+const lensMt = new THREE.MeshBasicMaterial({ colorWrite: false });
 function loadParts(done) {
   const files = {}, names = [...new Set(PART_LIST.map(p => p[1]))]; let left = names.length;
   const body = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .35, roughness: .6 }), red = new THREE.MeshBasicMaterial({ color: 0xff2a2a, side: THREE.DoubleSide });
@@ -907,12 +912,13 @@ function loadParts(done) {
       const mid = box.getCenter(new V3()), shift = anchor === 'bore' ? [-mid.x, -mid.y, -box.max.z] : [0, -box.min.y, -mid.z], solid = [[], [], []], extra = [];
       for (const [g, m] of found) {
         g.translate(...shift);
-        if (/glass/.test(m.name)) extra.push({ g, mt: attMt.glass }); else if (/red/.test(m.name)) extra.push({ g, mt: red });
+        if (/glass/.test(m.name)) continue; else if (/red/.test(m.name)) extra.push({ g, mt: red });
         else { const c = m.color.clone().multiplyScalar(1.5).addScalar(.04); for (let i = 0; i < g.attributes.position.count; i++) { for (let a = 0; a < 3; a++) { solid[0].push(g.attributes.position.array[i * 3 + a]); solid[1].push(g.attributes.normal.array[i * 3 + a]); } solid[2].push(c.r, c.g, c.b); } }
       }
       const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((a, i) => g.setAttribute(a, new THREE.Float32BufferAttribute(solid[i], 3)));
       PARTS[key] = [{ g, mt: body }, ...extra];
-      if (key === 'iron_rear') peepLeaf(PARTS[key]); PARTS[key].len = box.max.z - box.min.z;
+      if (key === 'iron_rear') peepLeaf(PARTS[key]);
+      const w = WINDOW[key]; if (w) PARTS[key].push({ g: (w[3] ? new THREE.PlaneGeometry(w[2] * 2, w[3] * 2) : new THREE.CircleGeometry(w[2], 24)).translate(0, w[0], w[1]), mt: lensMt }); PARTS[key].len = box.max.z - box.min.z;
     }
     done();
   };
