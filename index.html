@@ -800,6 +800,7 @@ const rigs = {}, RIGS = {
   ak: { file: 'ak47.glb', s: .0095, ry: Math.PI / 2, at: [0, .015 - 13.65 * .0095, .1 + 28.5 * .0095], gun: 'bn_AK_Grip_05', hip: [.12, -.14, -.27], ads: [0, -.068, -.21], muzzle: 0 },
   ar: { file: 'ar15.glb', s: .48, ry: Math.PI, at: [-.163 * .48, .015 - 3.384 * .48, .1 + .74 * .48], gun: 'body_0160', hip: [.085, -.135, -.27], ads: [0, -.087, -.27], muzzle: 0, clip: 'Reload', empty: 'Full_Reload' },
 };
+RIGS.dmr = { ...RIGS.ar, ads: [0, -.093, -.2] };  // the M110 is the same AR family: same arms and reload clips
 function setGeo(k, list) {  // centre each part on itself, as the built-in guns are stored
   GEO[k] = list.map(({ name, g, mt }) => { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()), z0 = g.boundingBox.min.z; g.translate(-c.x, -c.y, -c.z); return { n: name, g, mt, c, z0 }; });
 }
@@ -812,8 +813,8 @@ const SWAP = {
     add: [['iron_rear', .052, .1, 'rear_sight'], ['iron_front', .052, -.4, 'rear_sight']] },
   ak: { file: 'ak203.glb', s: .09, bore: .181, z: .012, lift: .05, bones: { magazine: 'bn_AK_magazin_055', bolt: 'bn_AK_receiver_09' }, spare: 'bn_AK_magazin1_056',
     part: [[/epmty|76239/, null], [/30rnd/, 'magazine'], [/bolt_6/, 'bolt'], [/stock/, 'stock'], [/flah_hider/, 'flash_hider']] },
-  // m110.glb has no scope of its own: the ELCAN is its stock 4x (its folded-up rear sight is left off). No rig: coded reload clip.
-  dmr: { file: 'm110.glb', s: .09, bore: .255, z: -.058, lift: .05, add: [['x3', .044, .02, 'scope']],
+  // m110.glb has no scope of its own: the ELCAN is its stock 4x (its folded-up rear sight is left off). Rides the AR's rig.
+  dmr: { file: 'm110.glb', s: .09, bore: .255, z: -.058, lift: .05, add: [['x3', .044, .02, 'scope']], bones: { magazine: 'mag_0171', bolt: 'charging_handle_0172' }, spare: 'mag_2_0175',
     part: [[/empty_mag/, 'magazine'], [/76251|rear_sight/, null], [/charging/, 'bolt'], [/stock/, 'stock'], [/flash/, 'flash_hider']] },
 };
 function loadSwap(k, done, fail) {
@@ -2122,7 +2123,7 @@ function updateVM(dt) {
   if (p >= 0) {  // reload sound beats: mag out, mag seated, bolt/slide/charging handle, each shell
     const n = Math.max(1, P.rlN || 1), beats = ak ? [[.16, 'out'], [.74, 'in']]
       : k === 'sg' ? [...Array(n)].map((_, i) => [.12 + .68 * (i + .7) / n, 'shell']).concat(P.rlEmpty ? [[.9, 'rack']] : [])
-      : { lmg: [[.12, 'lift'], [.33, 'out'], [.62, 'in'], [.77, 'home'], [.86, 'pull']], ak: [[.39, 'out'], [.64, 'in'], [.84, 'pull'], [.9, 'home']], ar: P.rlEmpty ? [[.36, 'out'], [.58, 'in'], [.72, 'lift']] : [[.38, 'out'], [.72, 'in'], [.8, 'home']], dmr: [[.14, 'out'], [.66, 'in'], [.77, 'pull'], [.8, 'home']],
+      : { lmg: [[.12, 'lift'], [.33, 'out'], [.62, 'in'], [.77, 'home'], [.86, 'pull']], ak: [[.39, 'out'], [.64, 'in'], [.84, 'pull'], [.9, 'home']], ar: P.rlEmpty ? [[.36, 'out'], [.58, 'in'], [.72, 'lift']] : [[.38, 'out'], [.72, 'in'], [.8, 'home']], dmr: P.rlEmpty ? [[.36, 'out'], [.58, 'in'], [.72, 'lift']] : [[.38, 'out'], [.72, 'in'], [.8, 'home']],
           sr: [[.17, 'lift'], [.29, 'pull'], [.35, 'out'], [.65, 'in'], [.8, 'home'], [.85, 'lock']], pistol: [[.13, 'out'], [.58, 'in'], [.76, 'slide']] }[k] || [];
     for (const [e, t] of beats) if (P.rlP < e && p >= e) { snd('reload', .8); kick(t); }
     P.rlP = p;
@@ -2384,7 +2385,7 @@ function updateNet(dt) {  // smooth the other players between updates
 }
 
 // ---------- start ----------
-buildMap(S.map); respawnPlayer(); for (let i = 0; i < 10; i++) spawnBot(makeBot()); loadParts(() => { loadRigs(); loadSwap('dmr', () => { equip(); if (rackRefresh) rackRefresh(); if (gsRefresh) gsRefresh(); }, () => toast('M110 파일을 불러오지 못했습니다')); }); equip(); syncMenu(); renderSmith(); gsRefresh(); loadoutDirty = false; if (S.map === 'zombie') zStart();
+buildMap(S.map); respawnPlayer(); for (let i = 0; i < 10; i++) spawnBot(makeBot()); loadParts(loadRigs); equip(); syncMenu(); renderSmith(); gsRefresh(); loadoutDirty = false; if (S.map === 'zombie') zStart();
 let last = performance.now();
 // bloom without touching the main pass: copy the finished frame, keep the bright part, blur it small, add it back
 const bloom = (() => {
