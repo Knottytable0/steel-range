@@ -579,7 +579,7 @@ const MODS = {
 };
 // where the parts sit on each model: muzzle [z, y], optic [rail y, z], grip [drop, z], stock [front z, butt z, top y, bottom y]
 const FIT = {
-  ak: { muzzle: [-.433, .015], optic: [.055, .03], grip: [-.006, -.19], stock: [.169, .319, .017, -.091], cut: 1 },
+  ak: { muzzle: [-.53, .015], optic: [.063, .03], grip: [-.012, -.23], stock: [.193, .373, .017, -.112], cut: 1 },
   ar: { muzzle: [-.437, .015], optic: [.0535, .03], grip: [-.002, -.2], stock: [.205, .449, .037, -.09], cut: 1 },
   sg: { muzzle: [-.522, .015], optic: [.041, .02], stock: [.2, .42, -.01, -.12] },
   sr: { muzzle: [-.69, .015], optic: [.049, .02], stock: [.25, .478, .06, -.12] },
@@ -591,7 +591,7 @@ const BASE = Object.fromEntries(Object.keys(MODS).map(k => [k, { ...W[k] }]));
 if (!S.gm) S.gm = { ar: S.mods || {} };  // loadouts saved before every gun could be modded
 const modsOf = k => S.gm[k] || {};
 const optOf = (k, [key, , list]) => list.find(o => o[0] === modsOf(k)[key]) || list[0];  // unknown saved ids fall back to stock
-const DOT_H = { dot: .054, holo: .0605, pistol: .036 };  // reticle height above the rail, per sight model
+const DOT_H = { dot: .0417, holo: .0468, pistol: .036 };  // reticle height above the rail, per sight model
 function applyMods() {
   for (const k in MODS) {
     const w = { adsTime: 1, move: 1, kickMul: 1, quiet: 0, ...BASE[k] };
@@ -797,7 +797,7 @@ function dressGun(g, k) {
 //   ak47.glb © DavidFalke, CC BY 4.0 · ar15.glb © TheParaziT, CC BY 4.0 · honeybadger.glb, ak203.glb © D_U, CC BY 4.0
 // at: rotation about Y and offset that put the grip at z .1 and the bore at y .015; hip/ads: where the gun group sits
 const rigs = {}, RIGS = {
-  ak: { file: 'ak47.glb', s: .0095, ry: Math.PI / 2, at: [0, .015 - 13.65 * .0095, .1 + 28.5 * .0095], gun: 'bn_AK_Grip_05', rackAt: .75, hip: [.12, -.14, -.27], ads: [0, -.068, -.21], muzzle: 0 },
+  ak: { file: 'ak47.glb', s: .0114, ry: Math.PI / 2, at: [0, .015 - 13.65 * .0114, .051 + 1.2 * (.049 + 28.5 * .0095)], gun: 'bn_AK_Grip_05', rackAt: .75, hip: [.095, -.14, -.27], ads: [0, -.079, -.23], muzzle: 0 },
   ar: { file: 'ar15.glb', s: .48, ry: Math.PI, at: [-.163 * .48, .015 - 3.384 * .48, .1 + .74 * .48], gun: 'body_0160', hip: [.085, -.135, -.27], ads: [0, -.087, -.27], muzzle: 0, clip: 'Reload', empty: 'Full_Reload' },
 };
 RIGS.dmr = { ...RIGS.ar, ads: [0, -.093, -.2] };  // the M110 is the same AR family: same arms and reload clips
@@ -811,7 +811,7 @@ const SWAP = {
   ar: { file: 'honeybadger.glb', s: .12, bore: .22, z: -.073, bones: { magazine: 'mag_0171', bolt: 'bolt_0167', charging: 'charging_handle_0172' }, spare: 'mag_2_0175',
     part: [[/mag_empty/, 'magazine'], [/30rnd|300blk/, null], [/bolt_4/, 'bolt'], [/charging/, 'charging'], [/stock/, 'stock'], [/silencer/, 'suppressor'], [/iron_sights/, null]],
     add: [['iron_rear', .052, .1, 'rear_sight'], ['iron_front', .052, -.4, 'rear_sight']] },
-  ak: { file: 'ak203.glb', s: .09, bore: .181, z: .012, lift: .05, bones: { magazine: 'bn_AK_magazin_055', bolt: 'bn_AK_receiver_09' }, spare: 'bn_AK_magazin1_056',
+  ak: { file: 'ak203.glb', s: .108, bore: .181, z: .004, lift: .05, bones: { magazine: 'bn_AK_magazin_055', bolt: 'bn_AK_receiver_09' }, spare: 'bn_AK_magazin1_056',
     part: [[/epmty|76239/, null], [/30rnd/, 'magazine'], [/bolt_6/, 'bolt'], [/stock/, 'stock'], [/flah_hider/, 'flash_hider']] },
   // m110.glb has no scope of its own: the ELCAN is its stock 4x (its folded-up rear sight is left off). Rides the AR's rig.
   dmr: { file: 'm110.glb', s: .09, bore: .255, z: -.058, lift: .05, add: [['x3', .044, .02, 'scope']], bones: { magazine: 'mag_0171', bolt: 'charging_handle_0172' }, spare: 'mag_2_0175',
@@ -934,9 +934,9 @@ const PARTS = {};
 const PART_LIST = [
   ...['9mm', '762mm', '556m'].map(c => ['sil_' + parseInt(c), 'muzzle', 'sil_' + c, c === '9mm' ? .075 : .1, 'bore']),
   ...['9mm', '762mm', '556mm'].map(c => ['mb_' + parseInt(c), 'muzzle', 'mb_' + c, .11, 'bore']), ['fh_762', 'muzzle', 'fh_762', .11, 'bore'],
-  ['dot', 'colli', 'aimpoint', .11, 'rail'], ['holo', 'colli', 'eotech', .11, 'rail'], ['pistol', 'colli', '403r', .075, 'rail'],
-  ['x3', 'elcan', 'elcan', .11, 'rail'], ['elcan', 'elcan', 'elcan', .11, 'rail'],
-  ['var', 'xm157', 'xm157', .1, 'rail'],
+  ['dot', 'colli', 'aimpoint', .085, 'rail'], ['holo', 'colli', 'eotech', .085, 'rail'], ['pistol', 'colli', '403r', .075, 'rail'],
+  ['x3', 'elcan', 'elcan', .085, 'rail'], ['elcan', 'elcan', 'elcan', .085, 'rail'],
+  ['var', 'xm157', 'xm157', .078, 'rail'],
   ['iron_rear', 'irons', 'mbus_3_rear', .11, 'rail'], ['iron_front', 'irons', 'mbus_3_front', .11, 'rail']];
 // the set's rear sights are capped solid: flatten the leaf onto the base and put a closed plate with a real aperture there
 // (heights above the rail; the peep centre .035 is what RIGS.ar.ads lines up with)
@@ -951,7 +951,7 @@ function peepLeaf(list) {
 // An optic's inside is unfinished geometry, so each gets a window at its eyepiece: it writes depth but no colour, before
 // the rest of the gun, so nothing behind it is drawn and the world shows through. The reticle is drawn before the window.
 // [height above the rail, eyepiece z, radius or half width, half height when rectangular]
-const WINDOW = { dot: [.0545, .066, .0158], holo: [.0605, .025, .0168, .0125], pistol: [.036, .023, .0072], x3: [.049, .08, .021], var: [.049, .133, .0155] };
+const WINDOW = { dot: [.0421, .051, .0122], holo: [.0468, .019, .013, .0097], pistol: [.036, .023, .0072], x3: [.0379, .062, .0162], var: [.0382, .104, .0121] };
 const lensMt = new THREE.MeshBasicMaterial({ colorWrite: false });
 function loadParts(done) {
   const files = {}, names = [...new Set(PART_LIST.map(p => p[1]))]; let left = names.length;
