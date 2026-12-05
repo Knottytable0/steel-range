@@ -551,6 +551,9 @@ const CHOKE = O('choke', '초크', { hip: .75, adsSpread: .75, adsTime: 1.08 }, 
 const DOT = O('dot', '레드 도트', { adsSpread: .85, adsTime: 1.06 }, '정조준 정확도 +, 깔끔한 시야', '조준 속도 약간 느려짐');
 const HOLO = O('holo', '홀로그램', { adsSpread: .75, adsTime: 1.1, fov: -4 }, '정조준 정확도 ++, 약간 확대', '조준 속도 느려짐');
 const X3 = O('x3', '엘칸 3배율', { adsSpread: .5, adsTime: 1.35, setFov: 30, scope: 1 }, '3배 확대, 원거리 정확도 +++', '조준 속도 많이 느려짐');
+// variable scope: starts at 4x, the wheel steps it up to 8x while aiming
+const zoomFov = z => 2 * Math.atan(Math.tan(BASE_FOV * Math.PI / 360) / z) * 180 / Math.PI;
+const VARI = O('var', '4-8배 가변', { adsSpread: .45, adsTime: 1.3, setFov: zoomFov(4), scope: 1, zoom: 4 }, '4~8배 (조준 중 휠)', '조준 속도 느려짐');
 const VERT = O('vert', '수직 손잡이', { recoil: .78, adsTime: 1.1 }, '반동 -22%', '조준 속도 느려짐');
 const ANGLE = O('angle', '앵글 손잡이', { adsTime: .85, hip: 1.12 }, '조준 속도 +15%', '비조준 탄퍼짐 +12%');
 const HEAVY = O('heavy', '정밀 개머리판', { recoil: .82, adsTime: 1.1, move: .96 }, '반동 -18%', '조준·이동 느려짐');
@@ -567,10 +570,10 @@ const MODS = {
   sg: slots({ muzzle: ['기본', SUPP, CHOKE], optic: ['기계식 가늠자', DOT, HOLO], mag: ['6발', ...mags(8, 4, '연장 튜브 8발', '속사 클립 4발')], stock: ['기본', HEAVY, LIGHT] }),
   sr: slots({ muzzle: ['기본', SUPP, COMP], optic: ['6배율 (기본)',
     O('x3', '엘칸 3배율', { adsTime: .75, setFov: 30 }, '조준 속도 +25%', '확대 배율 낮음'),
-    O('x10', '10배율 스코프', { adsTime: 1.3, setFov: 9 }, '초원거리 확대', '조준 속도 느려짐')], mag: ['5발', ...mags(8, 3)], stock: ['기본', HEAVY, LIGHT] }),
+    O('x10', '10배율 스코프', { adsTime: 1.3, setFov: 9 }, '초원거리 확대', '조준 속도 느려짐'), VARI], mag: ['5발', ...mags(8, 3)], stock: ['기본', HEAVY, LIGHT] }),
   dmr: slots({ muzzle: ['기본', SUPP, COMP], optic: ['4배율 (기본)',
     O('dot', '레드 도트', { ...NONSCOPE, setFov: 55, adsTime: .7 }, '조준 속도 +30%, 넓은 시야', '확대 없음'),
-    O('holo', '홀로그램', { ...NONSCOPE, setFov: 50, adsTime: .75 }, '조준 속도 +25%, 약간 확대', '원거리 확대 없음')], grip: ['없음', VERT, ANGLE], mag: ['15발', ...mags(25, 10)], stock: ['기본', HEAVY, LIGHT] }),
+    O('holo', '홀로그램', { ...NONSCOPE, setFov: 50, adsTime: .75 }, '조준 속도 +25%, 약간 확대', '원거리 확대 없음'), VARI], grip: ['없음', VERT, ANGLE], mag: ['15발', ...mags(25, 10)], stock: ['기본', HEAVY, LIGHT] }),
   lmg: slots({ muzzle: ['기본 소염기', SUPP, COMP], optic: ['기계식 가늠자', DOT, HOLO, X3], grip: ['없음', VERT, ANGLE], mag: ['100발', ...mags(150, 60)], stock: ['기본', HEAVY, LIGHT] }),
   pistol: slots({ muzzle: ['기본', SUPP, COMP], optic: ['기계식 가늠자', O('dot', '미니 도트', { adsSpread: .8, adsTime: 1.06 }, '정조준 정확도 +', '조준 속도 약간 느려짐')], mag: ['12발', ...mags(18, 8)] }),
 };
@@ -595,7 +598,7 @@ function applyMods() {
     for (const slot of MODS[k]) { const m = optOf(k, slot)[2]; if (!m) continue;
       if (m.recoil) { w.recoil *= m.recoil; w.kickMul *= m.recoil; }
       if (m.hip) w.hip *= m.hip; if (m.adsSpread) w.ads *= m.adsSpread; if (m.adsTime) w.adsTime *= m.adsTime; if (m.move) w.move *= m.move;
-      if (m.reload) w.reload *= m.reload; if (m.mag) w.mag = m.mag; if (m.fov) w.fov += m.fov; if (m.setFov) w.fov = m.setFov; if (m.scope !== undefined) w.scope = m.scope; if (m.adsZ) w.adsZ = m.adsZ; if (m.quiet) w.quiet = 1; }
+      if (m.reload) w.reload *= m.reload; if (m.mag) w.mag = m.mag; if (m.fov) w.fov += m.fov; if (m.setFov) w.fov = m.setFov; if (m.scope !== undefined) w.scope = m.scope; if (m.adsZ) w.adsZ = m.adsZ; if (m.quiet) w.quiet = 1; if (m.zoom) w.zoom = m.zoom; }
     const o = modsOf(k).optic;  // the sight line follows whatever is mounted
     if (o && (k === 'pistol' ? o === 'dot' : k !== 'sr' && MODS[k].some(sl => sl[0] === 'optic' && sl[2].some(x => x[0] === o)))) w.sight = FIT[k].optic[0] + (k === 'pistol' ? DOT_H.pistol : DOT_H[o] || .05);
     w.hip = +w.hip.toFixed(2); w.ads = +w.ads.toFixed(2); if (tierOf(k)) w.mag = Math.round(w.mag * (1 + .25 * tierOf(k))); W[k] = w;
@@ -884,6 +887,7 @@ const PART_LIST = [
   ...['9mm', '762mm', '556mm'].map(c => ['mb_' + parseInt(c), 'muzzle', 'mb_' + c, .11, 'bore']), ['fh_762', 'muzzle', 'fh_762', .11, 'bore'],
   ['dot', 'colli', 'aimpoint', .11, 'rail'], ['holo', 'colli', 'eotech', .11, 'rail'], ['pistol', 'colli', '403r', .075, 'rail'],
   ['x3', 'elcan', 'elcan', .11, 'rail'], ['elcan', 'elcan', 'elcan', .11, 'rail'],
+  ['var', 'xm157', 'xm157', .1, 'rail'],
   ['iron_rear', 'irons', 'mbus_3_rear', .11, 'rail'], ['iron_front', 'irons', 'mbus_3_front', .11, 'rail']];
 // the set's rear sights are capped solid: flatten the leaf onto the base and put a closed plate with a real aperture there
 // (heights above the rail; the peep centre .035 is what RIGS.ar.ads lines up with)
@@ -898,7 +902,7 @@ function peepLeaf(list) {
 // An optic's inside is unfinished geometry, so each gets a window at its eyepiece: it writes depth but no colour, before
 // the rest of the gun, so nothing behind it is drawn and the world shows through. The reticle is drawn before the window.
 // [height above the rail, eyepiece z, radius or half width, half height when rectangular]
-const WINDOW = { dot: [.0545, .066, .0158], holo: [.0605, .025, .0168, .0125], pistol: [.036, .023, .0072], x3: [.049, .08, .021] };
+const WINDOW = { dot: [.0545, .066, .0158], holo: [.0605, .025, .0168, .0125], pistol: [.036, .023, .0072], x3: [.049, .08, .021], var: [.049, .133, .0155] };
 const lensMt = new THREE.MeshBasicMaterial({ colorWrite: false });
 function loadParts(done) {
   const files = {}, names = [...new Set(PART_LIST.map(p => p[1]))]; let left = names.length;
@@ -914,7 +918,7 @@ function loadParts(done) {
       const mid = box.getCenter(new V3()), shift = anchor === 'bore' ? [-mid.x, -mid.y, -box.max.z] : [0, -box.min.y, -mid.z], solid = [[], [], []], extra = [];
       for (const [g, m] of found) {
         g.translate(...shift);
-        if (/glass/.test(m.name)) continue; else if (/red/.test(m.name)) extra.push({ g, mt: red });
+        if (/glass|reticle/.test(m.name)) continue; else if (/red/.test(m.name)) extra.push({ g, mt: red });
         else { const c = m.color.clone().multiplyScalar(1.5).addScalar(.04); for (let i = 0; i < g.attributes.position.count; i++) { for (let a = 0; a < 3; a++) { solid[0].push(g.attributes.position.array[i * 3 + a]); solid[1].push(g.attributes.normal.array[i * 3 + a]); } solid[2].push(c.r, c.g, c.b); } }
       }
       const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((a, i) => g.setAttribute(a, new THREE.Float32BufferAttribute(solid[i], 3)));
@@ -1768,7 +1772,8 @@ addEventListener('mousedown', e => {
   if (e.button === 2) { mouse.r = true; if (canAds()) { P.sprintOn = false; if (S.ads === 'toggle') P.adsTog = !P.adsTog; } }
 });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
-addEventListener('wheel', e => { if (locked()) swap((P.slot + (e.deltaY > 0 ? 1 : 2)) % 3); }, { passive: true });
+addEventListener('wheel', e => { const w = curW(); if (locked() && w.zoom && P.ads > .5) { w.zoom = Math.max(4, Math.min(8, w.zoom + (e.deltaY < 0 ? 1 : -1))); w.fov = zoomFov(w.zoom); toast(`${w.zoom}배`); return; }
+  if (locked()) swap((P.slot + (e.deltaY > 0 ? 1 : 2)) % 3); }, { passive: true });
 
 // ---------- menu ----------
 function syncMenu() {

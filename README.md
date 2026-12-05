@@ -21,3 +21,5 @@ ELCAN SpecterDR(`elcan.glb`): [low-poly Elcan SpecterDR](https://sketchfab.com/3
 기계식 가늠자(`irons.glb`): [low-poly Iron Sight Set](https://sketchfab.com/3d-models/low-poly-iron-sight-set-dd89d27a54474b2aa3bf1cadc699c556) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
 
 M110 모델(`m110.glb`): [low-poly M110 SASS](https://sketchfab.com/3d-models/low-poly-m110-sass-3253ae4c38a540ff9ed5f948886ad722) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
+
+4-8배 가변 조준경(`xm157.glb`): [low-poly Vortex XM157](https://sketchfab.com/3d-models/low-poly-vortex-xm157-897d9ebaffd948a0989b0663fd05fc04) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
