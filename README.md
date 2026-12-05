@@ -19,3 +19,5 @@ AK 모델(`ak203.glb`): [low-poly AK-203](https://sketchfab.com/3d-models/low-po
 ELCAN SpecterDR(`elcan.glb`): [low-poly Elcan SpecterDR](https://sketchfab.com/3d-models/low-poly-elcan-specterdr-1d41b64366544b62aae0c1c29b1c14bf) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
 
 기계식 가늠자(`irons.glb`): [low-poly Iron Sight Set](https://sketchfab.com/3d-models/low-poly-iron-sight-set-dd89d27a54474b2aa3bf1cadc699c556) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
+
+M110 모델(`m110.glb`): [low-poly M110 SASS](https://sketchfab.com/3d-models/low-poly-m110-sass-3253ae4c38a540ff9ed5f948886ad722) by [D_U](https://sketchfab.com/DU1701), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)

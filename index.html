@@ -199,11 +199,11 @@ main{background:rgba(10,12,15,.45);border:1px solid var(--line);border-radius:24
 <label><input type="radio" name="prim" value="ar"><span>돌격소총</span></label>
 <label><input type="radio" name="prim" value="sg"><span>샷건</span></label>
 <label><input type="radio" name="prim" value="sr"><span>저격소총</span></label>
-<label><input type="radio" name="prim" value="dmr"><span>DMR</span></label>
+<label><input type="radio" name="prim" value="dmr"><span>M110</span></label>
 <label><input type="radio" name="prim" value="lmg"><span>M249</span></label>
 <label><input type="radio" name="prim" value="ak"><span>AK-47</span></label>
 </div>
-<p class="note">AK 재장전 동작 © DavidFalke (sketchfab.com/davidfalke), CC BY 4.0<br>돌격소총 팔·재장전 동작 © TheParaziT (sketchfab.com/TheParaziT), CC BY 4.0<br>돌격소총·AK·부착물 모델 © D_U (sketchfab.com/DU1701), CC BY 4.0</p>
+<p class="note">AK 재장전 동작 © DavidFalke (sketchfab.com/davidfalke), CC BY 4.0<br>돌격소총 팔·재장전 동작 © TheParaziT (sketchfab.com/TheParaziT), CC BY 4.0<br>돌격소총·AK·M110·부착물 모델 © D_U (sketchfab.com/DU1701), CC BY 4.0</p>
 <label class="chk" id="akl"><input type="checkbox" id="ak"><span>샷건 양손 착용<br><span class="note">좌클릭=양손 번갈아 사격, 우클릭=두 총을 가운데로 모아 조준. 달리면서 쏠 수 있지만 탄이 크게 퍼짐.</span></span></label>
 <label class="chk"><input type="checkbox" id="akp"><span>권총 양손 착용<br><span class="note">2번 무기. 좌클릭=양손 번갈아 사격, 우클릭=모아 조준. 달리면서 사격 가능.</span></span></label>
 <p class="note">보조무기: 권총 · 투척 칼 2개</p>
@@ -278,7 +278,7 @@ const W = {
   ak:  { name: 'AK-47', auto: 1, rate: .1, dmg: 34, head: 1.5, mag: 30, reload: 2.9, hip: 2.4, ads: .6, fov: 55, recoil: .016, bloom: .4, bmax: 2.7, snd: 'ak', sight: .063 },
   sg:  { name: '샷건', rate: .85, dmg: 13, head: 1.3, mag: 6, reload: 2.4, hip: 3.5, ads: 2.8, fov: 62, recoil: .05, bloom: 0, bmax: 0, pellets: 9, falloff: 1, snd: 'sg', sight: .0445 },
   sr:  { name: '저격소총', rate: 1.25, dmg: 120, head: 2, mag: 5, reload: 3.0, hip: 6, ads: 0, fov: 16, recoil: .06, bloom: 0, bmax: 0, scope: 1, bolt: 1, snd: 'sr', sight: .1 },
-  dmr: { name: 'DMR', rate: .22, dmg: 48, head: 1.8, mag: 15, reload: 2.3, hip: 2.5, ads: .25, fov: 28, recoil: .03, bloom: .6, bmax: 2, scope: 1, snd: 'dmr', sight: .09 },
+  dmr: { name: 'M110', rate: .22, dmg: 48, head: 1.8, mag: 15, reload: 2.3, hip: 2.5, ads: .25, fov: 28, recoil: .03, bloom: .6, bmax: 2, scope: 1, snd: 'dmr', sight: .09 },
   lmg: { name: 'M249', auto: 1, rate: .075, dmg: 26, head: 1.4, mag: 100, reload: 5.5, hip: 3.2, ads: .8, fov: 58, recoil: .012, bloom: .22, bmax: 2.6, move: .84, adsTime: 1.7, snd: 'lmg', sight: .105 },
   pistol: { name: '권총', rate: .14, dmg: 26, head: 1.6, mag: 12, reload: 1.4, hip: 1.6, ads: .9, fov: 62, recoil: .02, bloom: .5, bmax: 2, snd: 'pistol', sight: .045 },
   knife: { name: '투척 칼', dmg: 50 },
@@ -580,7 +580,7 @@ const FIT = {
   ar: { muzzle: [-.437, .015], optic: [.0535, .03], grip: [-.002, -.2], stock: [.205, .449, .037, -.09], cut: 1 },
   sg: { muzzle: [-.522, .015], optic: [.041, .02], stock: [.2, .42, -.01, -.12] },
   sr: { muzzle: [-.69, .015], optic: [.049, .02], stock: [.25, .478, .06, -.12] },
-  dmr: { muzzle: [-.462, .015], optic: [.049, -.01], grip: [-.01, -.25], stock: [.142, .435, .025, -.105], cut: 1 },
+  dmr: { muzzle: [-.499, .015], optic: [.044, .02], grip: [-.006, -.22], stock: [.141, .394, .031, -.086], cut: 1 },
   lmg: { muzzle: [-.541, .015], optic: [.071, .01], grip: [-.025, -.215], stock: [.157, .368, .035, -.09], cut: 1 },
   pistol: { muzzle: [-.112, .025], optic: [.045, .045] },
 };
@@ -806,11 +806,13 @@ function setGeo(k, list) {  // centre each part on itself, as the built-in guns 
 const SWAP = {
   ar: { file: 'honeybadger.glb', s: .12, bore: .22, z: -.073, bones: { magazine: 'mag_0171', bolt: 'bolt_0167', charging: 'charging_handle_0172' }, spare: 'mag_2_0175',
     part: [[/mag_empty/, 'magazine'], [/30rnd|300blk/, null], [/bolt_4/, 'bolt'], [/charging/, 'charging'], [/stock/, 'stock'], [/silencer/, 'suppressor'], [/iron_sights/, null]],
-    irons: [['iron_rear', .1], ['iron_front', -.4]] },
+    add: [['iron_rear', .052, .1, 'rear_sight'], ['iron_front', .052, -.4, 'rear_sight']] },
   ak: { file: 'ak203.glb', s: .09, bore: .181, z: .012, lift: .05, bones: { magazine: 'bn_AK_magazin_055', bolt: 'bn_AK_receiver_09' }, spare: 'bn_AK_magazin1_056',
     part: [[/epmty|76239/, null], [/30rnd/, 'magazine'], [/bolt_6/, 'bolt'], [/stock/, 'stock'], [/flah_hider/, 'flash_hider']] },
+  // m110.glb has no scope of its own: the ELCAN is its stock 4x (its folded-up rear sight is left off). No rig: coded reload clip.
+  dmr: { file: 'm110.glb', s: .09, bore: .255, z: -.058, lift: .05, add: [['x3', .044, .02, 'scope']],
+    part: [[/empty_mag/, 'magazine'], [/76251|rear_sight/, null], [/charging/, 'bolt'], [/stock/, 'stock'], [/flash/, 'flash_hider']] },
 };
-const IRON_Y = .052;
 function loadSwap(k, done, fail) {
   const cfg = SWAP[k];
   new THREE.GLTFLoader().load(cfg.file, file => {
@@ -823,7 +825,7 @@ function loadSwap(k, done, fail) {
       const n = g.attributes.position.count;
       for (let i = 0; i < n; i++) { for (let a = 0; a < 3; a++) { p[0].push(g.attributes.position.array[i * 3 + a]); p[1].push(g.attributes.normal.array[i * 3 + a]); } p[2].push(c.r, c.g, c.b); }
     });
-    const extra = (cfg.irons || []).flatMap(([key, z]) => (PARTS[key] || []).map(p => ({ name: 'rear_sight', g: p.g.clone().translate(0, IRON_Y, z), mt: p.mt })));
+    const extra = (cfg.add || []).flatMap(([key, y, z, name]) => (PARTS[key] || []).map(p => ({ name, g: p.g.clone().translate(0, y, z), mt: p.mt })));
     setGeo(k, Object.entries(by).map(([name, p]) => { const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((a, i) => g.setAttribute(a, new THREE.Float32BufferAttribute(p[i], 3))); return { name, g, mt }; }).concat(extra));
     done();
   }, undefined, fail);
@@ -963,7 +965,7 @@ function makeGun(k, oneHand, bare) {
     m(.03, .035, .11, 0, 0, 0, metal(0x26282b)); m(.006, .035, .18, 0, .004, -.14, new THREE.MeshStandardMaterial({ color: 0xd9dde0, metalness: .9, roughness: .25 })); m(.05, .012, .015, 0, 0, -.055, mats.hot);
   } else {
     for (const o of GEO[k]) {
-      const b = new THREE.Mesh(o.g, o.mt); b.position.copy(o.c); b.userData.base = o.c.clone(); b.userData.part = o.n; g.add(b);
+      const b = new THREE.Mesh(o.g, o.mt); if (o.mt === lensMt) b.renderOrder = -1; b.position.copy(o.c); b.userData.base = o.c.clone(); b.userData.part = o.n; g.add(b);
       if (['magazine', 'pump', 'bolt', 'slide', 'cover', 'belt', 'charger'].includes(o.n)) u[o.n === 'magazine' ? 'mag' : o.n] = b;
       mz = Math.min(mz, o.z0);
     }
@@ -2377,7 +2379,7 @@ function updateNet(dt) {  // smooth the other players between updates
 }
 
 // ---------- start ----------
-buildMap(S.map); respawnPlayer(); for (let i = 0; i < 10; i++) spawnBot(makeBot()); loadParts(loadRigs); equip(); syncMenu(); renderSmith(); gsRefresh(); loadoutDirty = false; if (S.map === 'zombie') zStart();
+buildMap(S.map); respawnPlayer(); for (let i = 0; i < 10; i++) spawnBot(makeBot()); loadParts(() => { loadRigs(); loadSwap('dmr', () => { equip(); if (rackRefresh) rackRefresh(); if (gsRefresh) gsRefresh(); }, () => toast('M110 파일을 불러오지 못했습니다')); }); equip(); syncMenu(); renderSmith(); gsRefresh(); loadoutDirty = false; if (S.map === 'zombie') zStart();
 let last = performance.now();
 // bloom without touching the main pass: copy the finished frame, keep the bright part, blur it small, add it back
 const bloom = (() => {
