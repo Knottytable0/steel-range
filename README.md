@@ -1,3 +1,7 @@
 # STEEL RANGE
 
 브라우저 FPS (봇전 / 초대코드 친구 대전). 플레이: https://knottytable0.github.io/steel-range/
+
+## 에셋 출처
+
+AK-47 모델과 재장전 동작: [AK47 Reload Animation](https://sketchfab.com/3d-models/ak47-reload-animation-free-download-c57b0a289af147c68c4b06d9ef960469) by [DavidFalke](https://sketchfab.com/davidfalke), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). 게임용으로 부품 분리·색 지정·동작 변환.
